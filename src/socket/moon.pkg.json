@@ -6,12 +6,12 @@
     "moonbitlang/async/internal/c_buffer",
     "moonbitlang/async/io",
     "moonbitlang/async",
-    { "path": "moonbitlang/async/internal/wasi/sockets/network", "alias": "wasiNetwork" },
-    { "path": "moonbitlang/async/internal/wasi/sockets/tcp", "alias": "tcp" },
-    { "path": "moonbitlang/async/internal/wasi/sockets/tcpCreateSocket", "alias": "tcpCreateSocket" },
-    { "path": "moonbitlang/async/internal/wasi/sockets/instanceNetwork", "alias": "instanceNetwork" },
-    { "path": "moonbitlang/async/internal/wasi/sockets/ipNameLookup", "alias": "ipNameLookup" },
-    { "path": "moonbitlang/async/internal/wasi/io/streams", "alias": "streams" }
+    { "path": "peter-jerry-ye/wasip2/wasi/sockets/network", "alias": "wasiNetwork" },
+    { "path": "peter-jerry-ye/wasip2/wasi/sockets/tcp", "alias": "tcp" },
+    { "path": "peter-jerry-ye/wasip2/wasi/sockets/tcpCreateSocket", "alias": "tcpCreateSocket" },
+    { "path": "peter-jerry-ye/wasip2/wasi/sockets/instanceNetwork", "alias": "instanceNetwork" },
+    { "path": "peter-jerry-ye/wasip2/wasi/sockets/ipNameLookup", "alias": "ipNameLookup" },
+    { "path": "peter-jerry-ye/wasip2/wasi/io/streams", "alias": "streams" }
   ],
   "targets": {
     "addr.mbt": [ "native" ],

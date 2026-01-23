@@ -6,8 +6,8 @@
     "moonbitlang/async/internal/c_buffer",
     "moonbitlang/async/internal/os_string",
     "moonbitlang/async/internal/time",
-    { "path": "moonbitlang/async/internal/wasi/clocks/monotonicClock", "alias": "monotonicClock" },
-    { "path": "moonbitlang/async/internal/wasi/io/poll", "alias": "poll" }
+    { "path": "peter-jerry-ye/wasip2/wasi/clocks/monotonicClock", "alias": "monotonicClock" },
+    { "path": "peter-jerry-ye/wasip2/wasi/io/poll", "alias": "poll" }
   ],
   "wbtest-import": [
     "moonbitlang/async"
