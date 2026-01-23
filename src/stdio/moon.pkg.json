@@ -11,6 +11,7 @@
   ],
   "targets": {
     "stdio.mbt": [ "native" ],
-    "stdio_test.mbt": [ "native" ]
+    "stdio_test.mbt": [ "native" ],
+    "stdio_wasm.mbt": [ "wasm" ]
   }
 }
