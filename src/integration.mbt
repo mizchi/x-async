@@ -37,3 +37,10 @@ pub fn run_async_main(main : async () -> Unit) -> Unit {
   let _ = @coroutine.spawn(main)
   @event_loop.reschedule()
 }
+
+///|
+#cfg(target="wasm")
+pub fn run_async_main(main : async () -> Unit) -> Unit {
+  let _ = @coroutine.spawn(main)
+  @event_loop.reschedule()
+}

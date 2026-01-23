@@ -34,7 +34,8 @@
     "cancel_before_submit_test.mbt": [ "native" ],
     "worker_wbtest.mbt": [ "native", "js" ],
     "event_loop.js.mbt": [ "js" ],
-    "unimplemented.mbt": [ "wasm", "wasm-gc" ]
+    "event_loop_wasm.mbt": [ "wasm" ],
+    "unimplemented.mbt": [ "wasm-gc" ]
   },
   "native-stub": [
     "epoll.c",
