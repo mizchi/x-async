@@ -1,0 +1,9 @@
+{
+  "is-main": true,
+  "import": [
+    "moonbitlang/async"
+  ],
+  "targets": {
+    "main.mbt": ["wasm", "native"]
+  }
+}
