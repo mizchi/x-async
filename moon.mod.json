@@ -10,7 +10,7 @@
   "preferred-target": "native",
   "exclude": ["test_directory", "test_keys"],
   "deps": {
-    "peter-jerry-ye/wasip2": {
+    "mizchi/wasip2": {
       "path": "../../moonbit-community/wasip2"
     }
   }
