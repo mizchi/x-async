@@ -4,6 +4,6 @@
     "moonbitlang/async"
   ],
   "targets": {
-    "main.mbt": ["wasm", "native"]
+    "main.mbt": ["wasm", "native", "wasm-gc"]
   }
 }

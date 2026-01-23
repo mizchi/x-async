@@ -5,7 +5,9 @@
     "moonbitlang/async/internal/fd_util",
     "moonbitlang/async/internal/c_buffer",
     "moonbitlang/async/internal/os_string",
-    "moonbitlang/async/internal/time"
+    "moonbitlang/async/internal/time",
+    { "path": "moonbitlang/async/internal/wasi/clocks/monotonicClock", "alias": "monotonicClock" },
+    { "path": "moonbitlang/async/internal/wasi/io/poll", "alias": "poll" }
   ],
   "wbtest-import": [
     "moonbitlang/async"
@@ -35,7 +37,7 @@
     "worker_wbtest.mbt": [ "native", "js" ],
     "event_loop.js.mbt": [ "js" ],
     "event_loop_wasm.mbt": [ "wasm" ],
-    "unimplemented.mbt": [ "wasm-gc" ]
+    "event_loop_wasmgc.mbt": [ "wasm-gc" ]
   },
   "native-stub": [
     "epoll.c",

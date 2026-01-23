@@ -5,7 +5,13 @@
     "moonbitlang/async/internal/fd_util",
     "moonbitlang/async/internal/c_buffer",
     "moonbitlang/async/io",
-    "moonbitlang/async"
+    "moonbitlang/async",
+    { "path": "moonbitlang/async/internal/wasi/sockets/network", "alias": "wasiNetwork" },
+    { "path": "moonbitlang/async/internal/wasi/sockets/tcp", "alias": "tcp" },
+    { "path": "moonbitlang/async/internal/wasi/sockets/tcpCreateSocket", "alias": "tcpCreateSocket" },
+    { "path": "moonbitlang/async/internal/wasi/sockets/instanceNetwork", "alias": "instanceNetwork" },
+    { "path": "moonbitlang/async/internal/wasi/sockets/ipNameLookup", "alias": "ipNameLookup" },
+    { "path": "moonbitlang/async/internal/wasi/io/streams", "alias": "streams" }
   ],
   "targets": {
     "addr.mbt": [ "native" ],
@@ -20,7 +26,8 @@
     "read_exactly_test.mbt": [ "native" ],
     "resolve_host_test.mbt": [ "native" ],
     "getsockname_test.mbt": [ "native" ],
-    "reuse_addr_test.mbt": [ "native" ]
+    "reuse_addr_test.mbt": [ "native" ],
+    "socket_wasmgc.mbt": [ "wasm-gc" ]
   },
   "native-stub": [ "socket.c" ]
 }

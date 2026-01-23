@@ -3,7 +3,11 @@
     "moonbitlang/async/io",
     "moonbitlang/async/socket",
     "moonbitlang/async/tls",
-    "moonbitlang/async/internal/io_buffer"
+    "moonbitlang/async/internal/io_buffer",
+    "moonbitlang/async/internal/event_loop",
+    { "path": "moonbitlang/async/internal/wasi/http/types", "alias": "httpTypes" },
+    { "path": "moonbitlang/async/internal/wasi/http/outgoingHandler", "alias": "outgoingHandler" },
+    { "path": "moonbitlang/async/internal/wasi/io/streams", "alias": "streams" }
   ],
   "wbtest-import": [
     "moonbitlang/async",
@@ -22,7 +26,8 @@
     "client_test.mbt": [ "native" ],
     "request_test.mbt": [ "native" ],
     "proxy_test.mbt": [ "native" ],
-    "resolve_url_wbtest.mbt": [ "native" ]
+    "resolve_url_wbtest.mbt": [ "native" ],
+    "http_wasmgc.mbt": [ "wasm-gc" ]
   },
   "test-import": [
     "moonbitlang/async"
