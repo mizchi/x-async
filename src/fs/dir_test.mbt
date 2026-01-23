@@ -21,11 +21,11 @@ async test "read_all" {
     .filter_map(x => if x is "target" { None } else { Some(x) })
   list.sort()
   @json.inspect(list, content=[
-    "stub.c", "dir.mbt", "file.mbt", "README.md", "utils.mbt", "dir_test.mbt", "eof_test.mbt",
-    "README.mbt.md", "constants.mbt", "moon.pkg.json", "stat_test.mbt", "walk_test.mbt",
-    "mkdir_test.mbt", "access_test.mbt", "create_test.mbt", "read_all_test.mbt",
-    "realpath_test.mbt", "unimplemented.mbt", "pkg.generated.mbti", "text_file_test.mbt",
-    "timestamp_test.mbt", "named_pipe_test.mbt", "random_access_test.mbt",
+    "stub.c", "dir.mbt", "file.mbt", "README.md", "types.mbt", "utils.mbt", "fs_wasm.mbt",
+    "dir_test.mbt", "eof_test.mbt", "README.mbt.md", "constants.mbt", "moon.pkg.json",
+    "stat_test.mbt", "walk_test.mbt", "mkdir_test.mbt", "access_test.mbt", "create_test.mbt",
+    "read_all_test.mbt", "realpath_test.mbt", "unimplemented.mbt", "pkg.generated.mbti",
+    "text_file_test.mbt", "timestamp_test.mbt", "named_pipe_test.mbt", "random_access_test.mbt",
   ])
 }
 
@@ -54,12 +54,13 @@ async test "as_dir" {
   }
   @json.inspect(kinds, content=[
     "stub.c: Regular", "dir.mbt: Regular", "file.mbt: Regular", "README.md: Regular",
-    "utils.mbt: Regular", "dir_test.mbt: Regular", "eof_test.mbt: Regular", "README.mbt.md: Regular",
-    "constants.mbt: Regular", "moon.pkg.json: Regular", "stat_test.mbt: Regular",
-    "walk_test.mbt: Regular", "mkdir_test.mbt: Regular", "access_test.mbt: Regular",
-    "create_test.mbt: Regular", "read_all_test.mbt: Regular", "realpath_test.mbt: Regular",
-    "unimplemented.mbt: Regular", "pkg.generated.mbti: Regular", "text_file_test.mbt: Regular",
-    "timestamp_test.mbt: Regular", "named_pipe_test.mbt: Regular", "random_access_test.mbt: Regular",
+    "types.mbt: Regular", "utils.mbt: Regular", "fs_wasm.mbt: Regular", "dir_test.mbt: Regular",
+    "eof_test.mbt: Regular", "README.mbt.md: Regular", "constants.mbt: Regular",
+    "moon.pkg.json: Regular", "stat_test.mbt: Regular", "walk_test.mbt: Regular",
+    "mkdir_test.mbt: Regular", "access_test.mbt: Regular", "create_test.mbt: Regular",
+    "read_all_test.mbt: Regular", "realpath_test.mbt: Regular", "unimplemented.mbt: Regular",
+    "pkg.generated.mbti: Regular", "text_file_test.mbt: Regular", "timestamp_test.mbt: Regular",
+    "named_pipe_test.mbt: Regular", "random_access_test.mbt: Regular",
   ])
 }
 
@@ -75,6 +76,6 @@ test "readdir clear errno" {
     let dir = @fs.opendir("src/fs")
     defer dir.close()
     let list = dir.read_all()
-    inspect(list.length(), content="23")
+    inspect(list.length(), content="25")
   })
 }
