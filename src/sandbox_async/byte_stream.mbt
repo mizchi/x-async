@@ -1,0 +1,148 @@
+/// ByteStream - WASI 0.3 stream<u8> compatible unbuffered stream
+///
+/// Design notes:
+/// - Unbuffered: data is transferred directly between reader and writer
+/// - Single reader, single writer
+/// - Async read blocks until data is available or stream is closed
+/// - Async write blocks until reader consumes the data
+
+/// Stream state
+pub(all) enum StreamState {
+  Empty
+  HasData(Bytes)
+  Closed
+}
+
+/// Internal shared state between read and write ends
+pub struct StreamInner {
+  mut state : StreamState
+  mut reader_waiting : @coroutine.Coroutine?
+  mut writer_waiting : @coroutine.Coroutine?
+}
+
+/// Readable end of a ByteStream
+pub struct ReadEnd {
+  inner : StreamInner
+}
+
+/// Writable end of a ByteStream
+pub struct WriteEnd {
+  inner : StreamInner
+}
+
+/// Create a new (readable, writable) stream pair
+pub fn new_byte_stream() -> (ReadEnd, WriteEnd) {
+  let inner : StreamInner = {
+    state: Empty,
+    reader_waiting: None,
+    writer_waiting: None,
+  }
+  ({ inner, }, { inner, })
+}
+
+/// Read from the stream. Blocks until data is available or stream is closed.
+/// Returns empty Bytes if stream is closed.
+pub async fn ReadEnd::read(self : ReadEnd) -> Bytes {
+  while true {
+    match self.inner.state {
+      HasData(data) => {
+        self.inner.state = Empty
+        // Wake writer if waiting
+        match self.inner.writer_waiting {
+          Some(coro) => {
+            self.inner.writer_waiting = None
+            coro.wake()
+          }
+          None => ()
+        }
+        return data
+      }
+      Closed => return Bytes::new(0)
+      Empty => {
+        // Wait for data
+        self.inner.reader_waiting = Some(@coroutine.current_coroutine())
+        @coroutine.suspend()
+      }
+    }
+  }
+  // Unreachable, but needed for type checker
+  Bytes::new(0)
+}
+
+/// Check if data is available without blocking
+pub fn ReadEnd::poll(self : ReadEnd) -> Bytes? {
+  match self.inner.state {
+    HasData(data) => {
+      self.inner.state = Empty
+      match self.inner.writer_waiting {
+        Some(coro) => {
+          self.inner.writer_waiting = None
+          coro.wake()
+        }
+        None => ()
+      }
+      Some(data)
+    }
+    _ => None
+  }
+}
+
+/// Check if stream is closed
+pub fn ReadEnd::is_closed(self : ReadEnd) -> Bool {
+  self.inner.state is Closed
+}
+
+/// Write to the stream. Blocks until reader consumes the data.
+/// Returns false if stream is closed.
+pub async fn WriteEnd::write(self : WriteEnd, data : Bytes) -> Bool {
+  // Wait until stream is empty
+  while true {
+    match self.inner.state {
+      Closed => return false
+      HasData(_) => {
+        // Wait for reader to consume
+        self.inner.writer_waiting = Some(@coroutine.current_coroutine())
+        @coroutine.suspend()
+      }
+      Empty => {
+        // Put data
+        self.inner.state = HasData(data)
+
+        // Wake reader if waiting
+        match self.inner.reader_waiting {
+          Some(coro) => {
+            self.inner.reader_waiting = None
+            coro.wake()
+          }
+          None => ()
+        }
+        return true
+      }
+    }
+  }
+  // Unreachable
+  false
+}
+
+/// Write string to the stream
+pub async fn WriteEnd::write_string(self : WriteEnd, s : String) -> Bool {
+  self.write(Bytes::from_iter(s.iter().map(fn(c) { c.to_int().to_byte() })))
+}
+
+/// Close the writable end
+pub fn WriteEnd::close(self : WriteEnd) -> Unit {
+  self.inner.state = Closed
+  // Wake reader if waiting
+  match self.inner.reader_waiting {
+    Some(coro) => {
+      self.inner.reader_waiting = None
+      coro.wake()
+    }
+    None => ()
+  }
+}
+
+/// Check if stream is closed
+pub fn WriteEnd::is_closed(self : WriteEnd) -> Bool {
+  self.inner.state is Closed
+}

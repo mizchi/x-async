@@ -1,0 +1,10 @@
+{
+  "import": [
+    "moonbitlang/async/sandbox",
+    "moonbitlang/async/runtime",
+    "moonbitlang/async/internal/coroutine"
+  ],
+  "test-import": [
+    "moonbitlang/async"
+  ]
+}
