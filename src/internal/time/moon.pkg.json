@@ -1,6 +1,6 @@
 {
   "import": [
-    { "path": "mizchi/wasip2/wasi/clocks/wallClock", "alias": "wallClock" }
+    { "path": "moonbitlang/async/wasi/clocks/wallClock", "alias": "wallClock" }
   ],
   "targets": {
     "time.mbt": [ "native", "wasm", "js" ],

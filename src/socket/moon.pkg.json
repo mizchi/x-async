@@ -6,12 +6,12 @@
     "moonbitlang/async/internal/c_buffer",
     "moonbitlang/async/io",
     "moonbitlang/async",
-    { "path": "mizchi/wasip2/wasi/sockets/network", "alias": "wasiNetwork" },
-    { "path": "mizchi/wasip2/wasi/sockets/tcp", "alias": "tcp" },
-    { "path": "mizchi/wasip2/wasi/sockets/tcpCreateSocket", "alias": "tcpCreateSocket" },
-    { "path": "mizchi/wasip2/wasi/sockets/instanceNetwork", "alias": "instanceNetwork" },
-    { "path": "mizchi/wasip2/wasi/sockets/ipNameLookup", "alias": "ipNameLookup" },
-    { "path": "mizchi/wasip2/wasi/io/streams", "alias": "streams" }
+    { "path": "moonbitlang/async/wasi/sockets/network", "alias": "wasiNetwork" },
+    { "path": "moonbitlang/async/wasi/sockets/tcp", "alias": "tcp" },
+    { "path": "moonbitlang/async/wasi/sockets/tcpCreateSocket", "alias": "tcpCreateSocket" },
+    { "path": "moonbitlang/async/wasi/sockets/instanceNetwork", "alias": "instanceNetwork" },
+    { "path": "moonbitlang/async/wasi/sockets/ipNameLookup", "alias": "ipNameLookup" },
+    { "path": "moonbitlang/async/wasi/io/streams", "alias": "streams" }
   ],
   "targets": {
     "addr.mbt": [ "native" ],

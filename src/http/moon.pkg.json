@@ -5,9 +5,9 @@
     "moonbitlang/async/tls",
     "moonbitlang/async/internal/io_buffer",
     "moonbitlang/async/internal/event_loop",
-    { "path": "mizchi/wasip2/wasi/http/types", "alias": "httpTypes" },
-    { "path": "mizchi/wasip2/wasi/http/outgoingHandler", "alias": "outgoingHandler" },
-    { "path": "mizchi/wasip2/wasi/io/streams", "alias": "streams" }
+    { "path": "moonbitlang/async/wasi/http/types", "alias": "httpTypes" },
+    { "path": "moonbitlang/async/wasi/http/outgoingHandler", "alias": "outgoingHandler" },
+    { "path": "moonbitlang/async/wasi/io/streams", "alias": "streams" }
   ],
   "wbtest-import": [
     "moonbitlang/async",

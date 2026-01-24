@@ -1,0 +1,15 @@
+{
+  "warn-list": "-27-44",
+  "targets": {
+    "ffi.mbt": [
+      "wasm-gc"
+    ],
+    "ffi_wasm.mbt": [
+      "wasm"
+    ],
+    "top.mbt": [
+      "wasm-gc",
+      "wasm"
+    ]
+  }
+}

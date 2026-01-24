@@ -3,10 +3,10 @@
     "moonbitlang/async/internal/event_loop",
     "moonbitlang/async/internal/fd_util",
     "moonbitlang/async/io",
-    { "path": "mizchi/wasip2/wasi/io/streams", "alias": "streams" },
-    { "path": "mizchi/wasip2/wasi/cli/stdin", "alias": "wasiStdin" },
-    { "path": "mizchi/wasip2/wasi/cli/stdout", "alias": "wasiStdout" },
-    { "path": "mizchi/wasip2/wasi/cli/stderr", "alias": "wasiStderr" }
+    { "path": "moonbitlang/async/wasi/io/streams", "alias": "streams" },
+    { "path": "moonbitlang/async/wasi/cli/stdin", "alias": "wasiStdin" },
+    { "path": "moonbitlang/async/wasi/cli/stdout", "alias": "wasiStdout" },
+    { "path": "moonbitlang/async/wasi/cli/stderr", "alias": "wasiStderr" }
   ],
   "test-import": [
     "moonbitlang/async",

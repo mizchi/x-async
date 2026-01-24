@@ -8,10 +8,5 @@
   "description": "Asynchronous programming library for MoonBit",
   "source": "src",
   "preferred-target": "native",
-  "exclude": ["test_directory", "test_keys"],
-  "deps": {
-    "mizchi/wasip2": {
-      "path": "../../moonbit-community/wasip2"
-    }
-  }
+  "exclude": ["test_directory", "test_keys"]
 }
