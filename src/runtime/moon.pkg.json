@@ -1,0 +1,6 @@
+{
+  "import": [
+    "moonbitlang/async/memfs",
+    "moonbitlang/core/encoding/utf8"
+  ]
+}
