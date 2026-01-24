@@ -95,7 +95,7 @@ pub fn ReadEnd::is_closed(self : ReadEnd) -> Bool {
 /// Write to the stream. Blocks until reader consumes the data.
 /// Returns false if stream is closed.
 pub async fn WriteEnd::write(self : WriteEnd, data : Bytes) -> Bool {
-  // Wait until stream is empty
+  // Wait until stream is empty, then put data
   while true {
     match self.inner.state {
       Closed => return false
@@ -116,7 +116,17 @@ pub async fn WriteEnd::write(self : WriteEnd, data : Bytes) -> Bool {
           }
           None => ()
         }
-        return true
+
+        // Now wait for reader to consume (unbuffered semantics)
+        self.inner.writer_waiting = Some(@coroutine.current_coroutine())
+        @coroutine.suspend()
+
+        // Check result after waking
+        match self.inner.state {
+          Empty => return true  // Reader consumed
+          Closed => return false  // Stream closed
+          HasData(_) => continue  // Spurious wakeup, retry
+        }
       }
     }
   }
