@@ -39,7 +39,7 @@ pub fn ProcessContext::read_stdin(self : ProcessContext) -> String {
 
 /// MemFS Backend
 pub struct MemfsBackend {
-  fs : @memfs.MemFS
+  fs : @sandbox.MemFS
   // File descriptor table
   fd_table : Map[Fd, OpenFileState]
   mut next_fd : Int
@@ -73,7 +73,7 @@ struct ProcessState {
 ///|
 pub fn MemfsBackend::new() -> MemfsBackend {
   let backend : MemfsBackend = {
-    fs: @memfs.MemFS::new(),
+    fs: @sandbox.MemFS::new(),
     fd_table: {},
     next_fd: 3, // 0,1,2 reserved
     processes: {},
@@ -93,7 +93,7 @@ pub fn MemfsBackend::new() -> MemfsBackend {
 }
 
 ///|
-pub fn MemfsBackend::with_fs(fs : @memfs.MemFS) -> MemfsBackend {
+pub fn MemfsBackend::with_fs(fs : @sandbox.MemFS) -> MemfsBackend {
   let backend = MemfsBackend::new()
   { ..backend, fs }
 }
@@ -147,14 +147,14 @@ fn MemfsBackend::get_file(
 }
 
 ///|
-fn convert_memfs_error(e : @memfs.MemFSError) -> IOError {
+fn convert_memfs_error(e : @sandbox.MemFSError) -> IOError {
   match e {
-    @memfs.MemFSError::NotFound(p) => IOError::NotFound(p)
-    @memfs.MemFSError::AlreadyExists(p) => IOError::AlreadyExists(p)
-    @memfs.MemFSError::NotAFile(p) => IOError::InvalidInput("Not a file: \{p}")
-    @memfs.MemFSError::NotADirectory(p) => IOError::NotDirectory(p)
-    @memfs.MemFSError::InvalidPath(p) => IOError::InvalidInput("Invalid path: \{p}")
-    @memfs.MemFSError::SymlinkLoop(p) =>
+    @sandbox.MemFSError::NotFound(p) => IOError::NotFound(p)
+    @sandbox.MemFSError::AlreadyExists(p) => IOError::AlreadyExists(p)
+    @sandbox.MemFSError::NotAFile(p) => IOError::InvalidInput("Not a file: \{p}")
+    @sandbox.MemFSError::NotADirectory(p) => IOError::NotDirectory(p)
+    @sandbox.MemFSError::InvalidPath(p) => IOError::InvalidInput("Invalid path: \{p}")
+    @sandbox.MemFSError::SymlinkLoop(p) =>
       IOError::InvalidInput("Symlink loop: \{p}")
   }
 }
