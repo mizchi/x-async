@@ -13,11 +13,33 @@ pub(all) enum StreamState {
   Closed
 }
 
-/// Internal shared state between read and write ends
+/// Internal shared state between read and write ends (exposed for Waitable impl)
 pub struct StreamInner {
   mut state : StreamState
   mut reader_waiting : @coroutine.Coroutine?
   mut writer_waiting : @coroutine.Coroutine?
+}
+
+/// Wake waiting reader if present
+fn StreamInner::wake_reader(self : StreamInner) -> Unit {
+  match self.reader_waiting {
+    Some(coro) => {
+      self.reader_waiting = None
+      coro.wake()
+    }
+    None => ()
+  }
+}
+
+/// Wake waiting writer if present
+fn StreamInner::wake_writer(self : StreamInner) -> Unit {
+  match self.writer_waiting {
+    Some(coro) => {
+      self.writer_waiting = None
+      coro.wake()
+    }
+    None => ()
+  }
 }
 
 /// Readable end of a ByteStream
@@ -47,14 +69,7 @@ pub async fn ReadEnd::read(self : ReadEnd) -> Bytes {
     match self.inner.state {
       HasData(data) => {
         self.inner.state = Empty
-        // Wake writer if waiting
-        match self.inner.writer_waiting {
-          Some(coro) => {
-            self.inner.writer_waiting = None
-            coro.wake()
-          }
-          None => ()
-        }
+        self.inner.wake_writer()
         return data
       }
       Closed => return Bytes::new(0)
@@ -74,13 +89,7 @@ pub fn ReadEnd::poll(self : ReadEnd) -> Bytes? {
   match self.inner.state {
     HasData(data) => {
       self.inner.state = Empty
-      match self.inner.writer_waiting {
-        Some(coro) => {
-          self.inner.writer_waiting = None
-          coro.wake()
-        }
-        None => ()
-      }
+      self.inner.wake_writer()
       Some(data)
     }
     _ => None
@@ -105,19 +114,11 @@ pub async fn WriteEnd::write(self : WriteEnd, data : Bytes) -> Bool {
         @coroutine.suspend()
       }
       Empty => {
-        // Put data
+        // Put data and wake reader
         self.inner.state = HasData(data)
+        self.inner.wake_reader()
 
-        // Wake reader if waiting
-        match self.inner.reader_waiting {
-          Some(coro) => {
-            self.inner.reader_waiting = None
-            coro.wake()
-          }
-          None => ()
-        }
-
-        // Now wait for reader to consume (unbuffered semantics)
+        // Wait for reader to consume (unbuffered semantics)
         self.inner.writer_waiting = Some(@coroutine.current_coroutine())
         @coroutine.suspend()
 
@@ -142,14 +143,7 @@ pub async fn WriteEnd::write_string(self : WriteEnd, s : String) -> Bool {
 /// Close the writable end
 pub fn WriteEnd::close(self : WriteEnd) -> Unit {
   self.inner.state = Closed
-  // Wake reader if waiting
-  match self.inner.reader_waiting {
-    Some(coro) => {
-      self.inner.reader_waiting = None
-      coro.wake()
-    }
-    None => ()
-  }
+  self.inner.wake_reader()
 }
 
 /// Check if stream is closed

@@ -10,6 +10,22 @@ pub struct BackpressureController {
   waiters : Array[@coroutine.Coroutine]
 }
 
+/// Wake all waiters
+fn BackpressureController::wake_all(self : BackpressureController) -> Unit {
+  for coro in self.waiters {
+    coro.wake()
+  }
+  self.waiters.clear()
+}
+
+/// Wake one waiter if present
+fn BackpressureController::wake_one(self : BackpressureController) -> Unit {
+  match self.waiters.pop() {
+    Some(coro) => coro.wake()
+    None => ()
+  }
+}
+
 /// Create a new backpressure controller
 pub fn BackpressureController::new(max_concurrent~ : Int = 100) -> BackpressureController {
   {
@@ -33,11 +49,7 @@ pub fn BackpressureController::activate(self : BackpressureController) -> Unit {
 /// Manually deactivate backpressure
 pub fn BackpressureController::deactivate(self : BackpressureController) -> Unit {
   self.active = false
-  // Wake all waiters
-  for coro in self.waiters {
-    coro.wake()
-  }
-  self.waiters.clear()
+  self.wake_all()
 }
 
 /// Try to acquire a slot (non-blocking)
@@ -64,13 +76,8 @@ pub fn BackpressureController::release(self : BackpressureController) -> Unit {
   if self.current_count > 0 {
     self.current_count -= 1
   }
-
-  // Wake one waiter if below threshold
-  if not(self.is_active()) && self.waiters.length() > 0 {
-    match self.waiters.pop() {
-      Some(coro) => coro.wake()
-      None => ()
-    }
+  if not(self.is_active()) {
+    self.wake_one()
   }
 }
 
@@ -89,10 +96,7 @@ pub fn BackpressureController::set_max(self : BackpressureController, max : Int)
   self.max_concurrent = max
   // Wake waiters if we now have capacity
   while not(self.is_active()) && self.waiters.length() > 0 {
-    match self.waiters.pop() {
-      Some(coro) => coro.wake()
-      None => ()
-    }
+    self.wake_one()
   }
 }
 
@@ -115,7 +119,7 @@ pub fn BackpressureGuard::release(self : BackpressureGuard) -> Unit {
 }
 
 /// Execute function with backpressure control
-pub async fn BackpressureController::with_backpressure[T](
+pub async fn[T] BackpressureController::with_backpressure(
   self : BackpressureController,
   f : async () -> T
 ) -> T {

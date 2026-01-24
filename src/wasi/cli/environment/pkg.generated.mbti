@@ -1,12 +1,7 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "peter-jerry-ye/wasip2/internal/wasi/cli/environment"
+package "moonbitlang/async/wasi/cli/environment"
 
 // Values
-pub fn get_arguments() -> Array[String]
-
-pub fn get_environment() -> Array[(String, String)]
-
-pub fn initial_cwd() -> String?
 
 // Errors
 

@@ -1,13 +1,7 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "peter-jerry-ye/wasip2/internal/wasi/sockets/tcpCreateSocket"
-
-import(
-  "peter-jerry-ye/wasip2/internal/wasi/sockets/network"
-  "peter-jerry-ye/wasip2/internal/wasi/sockets/tcp"
-)
+package "moonbitlang/async/wasi/sockets/tcpCreateSocket"
 
 // Values
-pub fn create_tcp_socket(@network.IpAddressFamily) -> Result[@tcp.TcpSocket, @network.ErrorCode]
 
 // Errors
 

@@ -1,8 +1,7 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "peter-jerry-ye/wasip2/internal/wasi/cli/exit"
+package "moonbitlang/async/wasi/cli/exit"
 
 // Values
-pub fn exit(Result[Unit, Unit]) -> Unit
 
 // Errors
 

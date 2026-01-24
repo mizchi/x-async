@@ -1,18 +1,7 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "peter-jerry-ye/wasip2/internal/wasi/clocks/monotonicClock"
-
-import(
-  "peter-jerry-ye/wasip2/internal/wasi/io/poll"
-)
+package "moonbitlang/async/wasi/clocks/monotonicClock"
 
 // Values
-pub fn now() -> UInt64
-
-pub fn resolution() -> UInt64
-
-pub fn subscribe_duration(UInt64) -> @poll.Pollable
-
-pub fn subscribe_instant(UInt64) -> @poll.Pollable
 
 // Errors
 

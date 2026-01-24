@@ -1,13 +1,7 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "peter-jerry-ye/wasip2/internal/wasi/sockets/udpCreateSocket"
-
-import(
-  "peter-jerry-ye/wasip2/internal/wasi/sockets/network"
-  "peter-jerry-ye/wasip2/internal/wasi/sockets/udp"
-)
+package "moonbitlang/async/wasi/sockets/udpCreateSocket"
 
 // Values
-pub fn create_udp_socket(@network.IpAddressFamily) -> Result[@udp.UdpSocket, @network.ErrorCode]
 
 // Errors
 

@@ -30,7 +30,7 @@ pub fn ReadEnd::as_waitable(self : ReadEnd) -> WaitableRead {
 }
 
 /// Create waitable from FutureRead
-pub fn FutureRead::as_waitable[T](self : FutureRead[T]) -> WaitableFuture[T] {
+pub fn[T] FutureRead::as_waitable(self : FutureRead[T]) -> WaitableFuture[T] {
   { future: self }
 }
 
@@ -82,7 +82,7 @@ pub(all) enum WaitResult {
 
 /// Wait for any of the waitables to become ready
 /// Returns the index of the first ready waitable
-pub async fn wait_any[W : Waitable](waitables : Array[W]) -> WaitResult {
+pub async fn[W : Waitable] wait_any(waitables : Array[W]) -> WaitResult {
   // Check if any is already ready
   for i, w in waitables {
     if w.is_ready() {
@@ -117,7 +117,7 @@ pub async fn wait_any[W : Waitable](waitables : Array[W]) -> WaitResult {
 }
 
 /// Wait for all waitables to become ready
-pub async fn wait_all[W : Waitable](waitables : Array[W]) -> Unit {
+pub async fn[W : Waitable] wait_all(waitables : Array[W]) -> Unit {
   let remaining : Array[Int] = []
   for i in 0..<waitables.length() {
     remaining.push(i)
@@ -153,7 +153,7 @@ pub async fn wait_all[W : Waitable](waitables : Array[W]) -> Unit {
 }
 
 /// Select - wait for first of two different waitable types
-pub async fn select2[A : Waitable, B : Waitable](
+pub async fn[A : Waitable, B : Waitable] select2(
   a : A,
   b : B
 ) -> (Bool, Bool) {

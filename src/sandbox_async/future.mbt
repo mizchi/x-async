@@ -12,10 +12,18 @@ pub(all) enum FutureState[T] {
   Failed(Error)
 }
 
-/// Internal shared state
+/// Internal shared state (exposed for Waitable impl)
 pub struct FutureInner[T] {
   mut state : FutureState[T]
   waiters : Array[@coroutine.Coroutine]
+}
+
+/// Wake all waiting coroutines
+fn[T] FutureInner::wake_all(self : FutureInner[T]) -> Unit {
+  for coro in self.waiters {
+    coro.wake()
+  }
+  self.waiters.clear()
 }
 
 /// Readable end of a Future (for awaiting)
@@ -29,7 +37,7 @@ pub struct FutureWrite[T] {
 }
 
 /// Create a new (readable, writable) future pair
-pub fn new_future[T]() -> (FutureRead[T], FutureWrite[T]) {
+pub fn[T] new_future() -> (FutureRead[T], FutureWrite[T]) {
   let inner : FutureInner[T] = {
     state: Pending,
     waiters: [],
@@ -38,7 +46,7 @@ pub fn new_future[T]() -> (FutureRead[T], FutureWrite[T]) {
 }
 
 /// Await the future value. Blocks until resolved or failed.
-pub async fn FutureRead::await[T](self : FutureRead[T]) -> T raise Error {
+pub async fn[T] FutureRead::await_(self : FutureRead[T]) -> T raise Error {
   while true {
     match self.inner.state {
       Resolved(value) => return value
@@ -54,7 +62,7 @@ pub async fn FutureRead::await[T](self : FutureRead[T]) -> T raise Error {
 }
 
 /// Check if the future is resolved without blocking
-pub fn FutureRead::poll[T](self : FutureRead[T]) -> T?? {
+pub fn[T] FutureRead::poll(self : FutureRead[T]) -> T?? {
   match self.inner.state {
     Resolved(value) => Some(Some(value))
     Failed(_) => Some(None)  // Failed, but caller needs to await for error
@@ -63,41 +71,33 @@ pub fn FutureRead::poll[T](self : FutureRead[T]) -> T?? {
 }
 
 /// Check if future is pending
-pub fn FutureRead::is_pending[T](self : FutureRead[T]) -> Bool {
+pub fn[T] FutureRead::is_pending(self : FutureRead[T]) -> Bool {
   self.inner.state is Pending
 }
 
 /// Check if future is resolved (success or failure)
-pub fn FutureRead::is_done[T](self : FutureRead[T]) -> Bool {
+pub fn[T] FutureRead::is_done(self : FutureRead[T]) -> Bool {
   not(self.inner.state is Pending)
 }
 
 /// Resolve the future with a value
-pub fn FutureWrite::resolve[T](self : FutureWrite[T], value : T) -> Bool {
+pub fn[T] FutureWrite::resolve(self : FutureWrite[T], value : T) -> Bool {
   match self.inner.state {
     Pending => {
       self.inner.state = Resolved(value)
-      // Wake all waiters
-      for coro in self.inner.waiters {
-        coro.wake()
-      }
-      self.inner.waiters.clear()
+      self.inner.wake_all()
       true
     }
-    _ => false  // Already resolved or failed
+    _ => false
   }
 }
 
 /// Fail the future with an error
-pub fn FutureWrite::fail[T](self : FutureWrite[T], err : Error) -> Bool {
+pub fn[T] FutureWrite::fail(self : FutureWrite[T], err : Error) -> Bool {
   match self.inner.state {
     Pending => {
       self.inner.state = Failed(err)
-      // Wake all waiters
-      for coro in self.inner.waiters {
-        coro.wake()
-      }
-      self.inner.waiters.clear()
+      self.inner.wake_all()
       true
     }
     _ => false
@@ -105,6 +105,6 @@ pub fn FutureWrite::fail[T](self : FutureWrite[T], err : Error) -> Bool {
 }
 
 /// Check if future is still writable (pending)
-pub fn FutureWrite::is_pending[T](self : FutureWrite[T]) -> Bool {
+pub fn[T] FutureWrite::is_pending(self : FutureWrite[T]) -> Bool {
   self.inner.state is Pending
 }

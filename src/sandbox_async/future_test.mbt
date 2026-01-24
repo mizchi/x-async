@@ -7,8 +7,8 @@ async test "future: basic resolve and await" {
   })
 
   // Await
-  let value : Int = reader.await()
-  assert_eq!(value, 42)
+  let value : Int = reader.await_()
+  assert_eq(value, 42)
 }
 
 async test "future: multiple awaiters" {
@@ -18,12 +18,12 @@ async test "future: multiple awaiters" {
 
   // Spawn multiple awaiters
   let _ = @coroutine.spawn(async fn() {
-    let v : Int = reader.await()
+    let v : Int = reader.await_()
     results.push(v)
   })
 
   let _ = @coroutine.spawn(async fn() {
-    let v : Int = reader.await()
+    let v : Int = reader.await_()
     results.push(v)
   })
 
@@ -36,16 +36,16 @@ async test "future: multiple awaiters" {
   // Wait for all
   @async.sleep(10)
 
-  assert_eq!(results.length(), 2)
-  assert_eq!(results[0], 100)
-  assert_eq!(results[1], 100)
+  assert_eq(results.length(), 2)
+  assert_eq(results[0], 100)
+  assert_eq(results[1], 100)
 }
 
 test "future: poll pending" {
   let (reader, _writer) : (@sandbox_async.FutureRead[Int], @sandbox_async.FutureWrite[Int]) = @sandbox_async.new_future()
 
-  assert_true!(reader.is_pending())
-  assert_true!(reader.poll() is None)
+  assert_true(reader.is_pending())
+  assert_true(reader.poll() is None)
 }
 
 test "future: poll resolved" {
@@ -53,11 +53,11 @@ test "future: poll resolved" {
 
   let _ = writer.resolve(42)
 
-  assert_false!(reader.is_pending())
-  assert_true!(reader.is_done())
+  assert_false(reader.is_pending())
+  assert_true(reader.is_done())
 
   match reader.poll() {
-    Some(Some(v)) => assert_eq!(v, 42)
+    Some(Some(v)) => assert_eq(v, 42)
     _ => panic()
   }
 }
@@ -65,6 +65,6 @@ test "future: poll resolved" {
 test "future: cannot resolve twice" {
   let (_reader, writer) : (@sandbox_async.FutureRead[Int], @sandbox_async.FutureWrite[Int]) = @sandbox_async.new_future()
 
-  assert_true!(writer.resolve(1))
-  assert_false!(writer.resolve(2))  // Should fail
+  assert_true(writer.resolve(1))
+  assert_false(writer.resolve(2))  // Should fail
 }

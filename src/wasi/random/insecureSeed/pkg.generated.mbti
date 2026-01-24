@@ -1,8 +1,7 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "peter-jerry-ye/wasip2/internal/wasi/random/insecureSeed"
+package "moonbitlang/async/wasi/random/insecureSeed"
 
 // Values
-pub fn insecure_seed() -> (UInt64, UInt64)
 
 // Errors
 

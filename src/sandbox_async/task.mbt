@@ -37,7 +37,7 @@ pub struct Subtask {
 }
 
 /// Task registry - global task management
-struct TaskRegistry {
+priv struct TaskRegistry {
   mut next_id : Int
   tasks : Map[TaskId, Task]
   mut current_task : Task?
@@ -79,7 +79,7 @@ fn Task::set_current(task : Task?) -> Unit {
 }
 
 /// Run a function as a new task
-pub async fn Task::run[T](
+pub async fn[T] Task::run(
   f : async () -> T,
   parent? : Task
 ) -> T raise Error {

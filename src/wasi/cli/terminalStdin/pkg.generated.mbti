@@ -1,12 +1,7 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "peter-jerry-ye/wasip2/internal/wasi/cli/terminalStdin"
-
-import(
-  "peter-jerry-ye/wasip2/internal/wasi/cli/terminalInput"
-)
+package "moonbitlang/async/wasi/cli/terminalStdin"
 
 // Values
-pub fn get_terminal_stdin() -> @terminalInput.TerminalInput?
 
 // Errors
 
