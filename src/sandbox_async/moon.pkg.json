@@ -1,5 +1,6 @@
 {
   "import": [
+    "moonbitlang/async",
     "moonbitlang/async/runtime",
     "moonbitlang/async/internal/coroutine"
   ],
