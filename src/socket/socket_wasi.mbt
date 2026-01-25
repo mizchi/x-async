@@ -209,6 +209,146 @@ pub async fn resolve(hostname : String) -> Array[IpAddr] {
 }
 
 ///|
+/// TCP listener for accepting connections
+pub(all) struct TcpListener {
+  priv socket : @tcp.TcpSocket
+  priv local_addr : SocketAddr
+}
+
+///|
+/// Create a new TCP listener bound to the given address.
+pub async fn TcpListener::new(addr : SocketAddr) -> TcpListener {
+  let network = @instanceNetwork.instance_network()
+
+  // Create socket based on address family
+  let address_family = match addr.ip {
+    V4(_) => @wasiNetwork.IpAddressFamily::IPV4
+    V6(_) => @wasiNetwork.IpAddressFamily::IPV6
+  }
+  let socket = match @tcpCreateSocket.create_tcp_socket(address_family) {
+    Ok(s) => s
+    Err(e) => {
+      network.drop()
+      raise SocketError::NetworkError(e)
+    }
+  }
+
+  // Start bind
+  match socket.start_bind(network, addr.to_wasi()) {
+    Ok(_) => ()
+    Err(e) => {
+      socket.drop()
+      network.drop()
+      raise SocketError::NetworkError(e)
+    }
+  }
+
+  // Wait for bind to complete
+  let pollable = socket.subscribe()
+  @event_loop.suspend_for_pollable(pollable)
+
+  // Finish bind
+  match socket.finish_bind() {
+    Ok(_) => ()
+    Err(e) => {
+      socket.drop()
+      network.drop()
+      raise SocketError::NetworkError(e)
+    }
+  }
+
+  // Start listen
+  match socket.start_listen() {
+    Ok(_) => ()
+    Err(e) => {
+      socket.drop()
+      network.drop()
+      raise SocketError::NetworkError(e)
+    }
+  }
+
+  // Wait for listen to complete
+  let pollable = socket.subscribe()
+  @event_loop.suspend_for_pollable(pollable)
+
+  // Finish listen
+  match socket.finish_listen() {
+    Ok(_) => ()
+    Err(e) => {
+      socket.drop()
+      network.drop()
+      raise SocketError::NetworkError(e)
+    }
+  }
+
+  // Get the actual local address (in case port was 0)
+  let local_addr = match socket.local_address() {
+    Ok(wasi_addr) => wasi_addr_to_socket_addr(wasi_addr)
+    Err(e) => {
+      socket.drop()
+      network.drop()
+      raise SocketError::NetworkError(e)
+    }
+  }
+
+  network.drop()
+  TcpListener::{ socket, local_addr }
+}
+
+///|
+/// Convert WASI address to SocketAddr
+fn wasi_addr_to_socket_addr(addr : @wasiNetwork.IpSocketAddress) -> SocketAddr {
+  match addr {
+    Ipv4(v4) => {
+      let (a, b, c, d) = v4.address
+      SocketAddr::{
+        ip: IpAddr::V4(Ipv4Addr::{ a, b, c, d }),
+        port: v4.port,
+      }
+    }
+    Ipv6(v6) => {
+      SocketAddr::{
+        ip: IpAddr::V6(Ipv6Addr::{ segments: v6.address }),
+        port: v6.port,
+      }
+    }
+  }
+}
+
+///|
+/// Accept a new connection from the listener.
+pub async fn TcpListener::accept(self : TcpListener) -> TcpStream {
+  // Wait for a connection
+  while true {
+    let pollable = self.socket.subscribe()
+    @event_loop.suspend_for_pollable(pollable)
+
+    match self.socket.accept() {
+      Ok((client_socket, input, output)) => {
+        return TcpStream::{ socket: client_socket, input, output }
+      }
+      Err(@wasiNetwork.ErrorCode::WOULD_BLOCK) => continue
+      Err(e) => raise SocketError::NetworkError(e)
+    }
+  }
+
+  // Unreachable, but needed for type checking
+  abort("unreachable")
+}
+
+///|
+/// Get the local address the listener is bound to.
+pub fn TcpListener::addr(self : TcpListener) -> SocketAddr {
+  self.local_addr
+}
+
+///|
+/// Close the listener.
+pub fn TcpListener::close(self : TcpListener) -> Unit {
+  self.socket.drop()
+}
+
+///|
 /// Parse an IPv4 address string.
 pub fn parse_ipv4(s : String) -> Ipv4Addr? {
   let chars = s.to_array()
@@ -242,4 +382,46 @@ pub fn parse_ipv4(s : String) -> Ipv4Addr? {
     c: parts[2].to_byte(),
     d: parts[3].to_byte(),
   })
+}
+
+///|
+/// Parse a socket address string like "127.0.0.1:8080".
+pub fn parse_socket_addr(s : String) -> SocketAddr? {
+  // Find the last colon (for port)
+  let chars = s.to_array()
+  let mut colon_idx = -1
+  for i = chars.length() - 1; i >= 0; i = i - 1 {
+    if chars[i] == ':' {
+      colon_idx = i
+      break
+    }
+  }
+
+  if colon_idx < 0 {
+    return None
+  }
+
+  // Parse IP
+  let ip_str = s.substring(start=0, end=colon_idx)
+  let ip = match parse_ipv4(ip_str) {
+    Some(v4) => IpAddr::V4(v4)
+    None => return None
+  }
+
+  // Parse port
+  let port_str = s.substring(start=colon_idx + 1)
+  let mut port = 0
+  for c in port_str {
+    if c >= '0' && c <= '9' {
+      port = port * 10 + (c.to_int() - '0'.to_int())
+    } else {
+      return None
+    }
+  }
+
+  if port > 65535 {
+    return None
+  }
+
+  Some(SocketAddr::{ ip, port: port.reinterpret_as_uint() })
 }

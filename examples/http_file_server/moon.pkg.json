@@ -4,7 +4,8 @@
     "moonbitlang/async/socket",
     "moonbitlang/async/fs",
     "moonbitlang/async/http",
-    "moonbitlang/async/process"
+    "moonbitlang/async/process",
+    "moonbitlang/core/env"
   ],
   "is-main": true
 }

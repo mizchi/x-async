@@ -27,7 +27,7 @@
     "resolve_host_test.mbt": [ "native" ],
     "getsockname_test.mbt": [ "native" ],
     "reuse_addr_test.mbt": [ "native" ],
-    "socket_wasmgc.mbt": [ "wasm-gc" ]
+    "socket_wasi.mbt": [ "wasm-gc", "wasm" ]
   },
   "native-stub": [ "socket.c" ]
 }

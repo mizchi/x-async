@@ -27,7 +27,7 @@
     "request_test.mbt": [ "native" ],
     "proxy_test.mbt": [ "native" ],
     "resolve_url_wbtest.mbt": [ "native" ],
-    "http_wasmgc.mbt": [ "wasm-gc" ]
+    "http_wasi.mbt": [ "wasm-gc", "wasm" ]
   },
   "test-import": [
     "moonbitlang/async"

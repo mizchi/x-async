@@ -1,0 +1,10 @@
+{
+  "is-main": true,
+  "import": [
+    "moonbitlang/async",
+    "moonbitlang/async/sandbox_async"
+  ],
+  "targets": {
+    "main.mbt": ["native"]
+  }
+}

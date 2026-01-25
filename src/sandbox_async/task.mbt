@@ -114,6 +114,11 @@ pub fn Task::spawn_thread(f : async () -> Unit) -> @coroutine.Coroutine {
   coro
 }
 
+/// Spawn an async task (convenience wrapper)
+pub fn spawn(f : async () -> Unit) -> Unit {
+  let _ = @coroutine.spawn(f)
+}
+
 /// Create a subtask (called when import is invoked)
 pub fn Task::create_subtask(self : Task) -> Subtask {
   let id = SubtaskId(task_registry.next_id)

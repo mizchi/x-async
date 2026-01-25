@@ -3,7 +3,8 @@
     "moonbitlang/async/websocket",
     "moonbitlang/async",
     "moonbitlang/async/stdio",
-    "moonbitlang/x/sys"
+    "moonbitlang/x/sys",
+    "moonbitlang/core/strconv"
   ],
   "is-main": true
 }

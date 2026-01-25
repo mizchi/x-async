@@ -5,7 +5,9 @@
     "moonbitlang/async/internal/event_loop",
     "moonbitlang/async/internal/fd_util",
     "moonbitlang/async/internal/os_string",
-    "moonbitlang/async"
+    "moonbitlang/async",
+    { "path": "moonbitlang/async/wasi/filesystem/types", "alias": "wasiFs" },
+    { "path": "moonbitlang/async/wasi/filesystem/preopens", "alias": "wasiPreopens" }
   ],
   "targets": {
     "access_test.mbt": [ "native" ],
@@ -27,8 +29,9 @@
     "utils.mbt": [ "native" ],
     "walk_test.mbt": [ "native" ],
     "named_pipe_test.mbt": [ "native" ],
-    "types.mbt": [ "wasm" ],
-    "fs_wasm.mbt": [ "wasm" ]
+    "types.mbt": [ "wasm", "wasm-gc" ],
+    "fs_wasm.mbt": [ "wasm" ],
+    "fs_wasmgc.mbt": [ "wasm-gc" ]
   },
   "native-stub": [ "stub.c" ]
 }

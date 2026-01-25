@@ -1,7 +1,11 @@
 {
   "import": [
     "moonbitlang/async",
-    "moonbitlang/async/socket"
+    "moonbitlang/async/socket",
+    {
+      "path": "moonbitlang/core/encoding/utf8",
+      "alias": "encoding/utf8"
+    }
   ],
   "is-main": true
 }
