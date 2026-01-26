@@ -1,6 +1,0 @@
-{
-  "import": [
-    "moonbitlang/async/sandbox",
-    "moonbitlang/core/encoding/utf8"
-  ]
-}
