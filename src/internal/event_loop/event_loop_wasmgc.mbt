@@ -44,12 +44,8 @@ pub fn reschedule() -> Unit {
 /// Suspend the current coroutine until the pollable is ready
 pub async fn suspend_for_pollable(pollable : @poll.Pollable) -> Unit {
   defer pollable.drop()
-  let coro = @coroutine.current_coroutine()
-  event_loop.set(pollable.0, coro)
-  defer event_loop.remove(pollable.0)
-  @coroutine.suspend() catch {
-    err => raise err
-  }
+  // Use WASI pollable.block() for synchronous blocking wait
+  pollable.block()
 }
 
 ///|

@@ -1,20 +1,78 @@
-# Asynchronous programming library for MoonBit
+# x-async: Experimental fork of moonbitlang/async
+
+> **Note**: This is an experimental fork of [moonbitlang/async](https://github.com/moonbitlang/async) with WASI Preview 2 support for WebAssembly targets.
+
+## What's different from upstream?
+
+This fork adds **WASI Preview 2** support for `wasm` and `wasm-gc` targets:
+
+| Feature | upstream | x-async |
+|---------|----------|---------|
+| Native (Linux/macOS/Windows) | ✅ | ✅ |
+| JavaScript backend | ✅ | ✅ |
+| WASM socket (TCP/UDP) | ❌ | ✅ WASI P2 |
+| WASM filesystem | ❌ | ✅ WASI P1/P2 |
+| WASM HTTP client | ❌ | ✅ WASI P2 |
+
+Requires a WASI Preview 2 compatible runtime (e.g., wasmtime) for wasm targets.
+
+## Installation (as drop-in replacement)
+
+This fork maintains the same module name (`moonbitlang/async`) for API compatibility.
+Use the `path` override in your `moon.mod.json` to replace `moonbitlang/async` with this fork:
+
+### Option 1: Git Submodule
+
+```bash
+# Add x-async as a submodule
+git submodule add https://github.com/mizchi/x-async.git deps/x-async
+```
+
+Then in your `moon.mod.json`:
+```json
+{
+  "deps": {
+    "moonbitlang/async": {
+      "path": "./deps/x-async"
+    }
+  }
+}
+```
+
+### Option 2: Local Clone
+
+```bash
+# Clone x-async alongside your project
+git clone https://github.com/mizchi/x-async.git ../x-async
+```
+
+Then in your `moon.mod.json`:
+```json
+{
+  "deps": {
+    "moonbitlang/async": {
+      "path": "../x-async"
+    }
+  }
+}
+```
+
+Your code continues to use `@async` as usual - the override is transparent:
+```moonbit
+@async.with_task_group(fn(group) {
+  // Works with both upstream and x-async
+})
+```
+
+---
 
 This library provides basic asynchronous IO functionality for MoonBit,
 as well as useful asynchronous programming facilities.
-Currently, this library only supports native/LLVM backends on Linux/MacOS.
 
-API document is available at <https://mooncakes.io/docs/moonbitlang/async>.
-You can also find small examples in `examples`,
+You can find small examples in `examples`,
 these examples can be run via `moon run -C examples <example-name>` in project root.
 
-WARNING: this library is current experimental, API is subject to future change.
-
-## Installation
-In your MoonBit project root, run:
-```bash
-moon add moonbitlang/async@0.16.2
-```
+WARNING: this library is experimental, API is subject to future change.
 This library provides the following packages:
 
 - `moonbitlang/async`: most basic asynchronous operations
@@ -57,7 +115,7 @@ To use these packages, add them to the `import` field of `moon.pkg.json`.
 - [X] Linux support (`epoll`)
 - [X] MacOS support (`kqueue`)
 - [X] Windows support (`IOCP`)
-- [ ] WASM backend
+- [X] WASM backend (WASI Preview 2)
 - [X] Javascript backend
     - [X] integration with JavaScript promise
     - [X] all IO-independent API, including:

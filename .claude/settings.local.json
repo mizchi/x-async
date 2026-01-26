@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash -c \"cd ~/sandbox/xasync-demo && moon check --target native 2>&1 | tail -5\")",
+      "Bash(bash -c \"cd ~/sandbox/xasync-demo && moon check --target native 2>&1\")"
+    ]
+  }
+}
