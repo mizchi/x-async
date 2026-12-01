@@ -63,7 +63,10 @@ async test "basic" {
     client(addr, "/http_file_server", client_log)
     client_log.write_string("\n\n")
     client_log.write_string("client: GET /http_file_server/moon.pkg\n")
-    client(addr, "/http_file_server/moon.pkg", client_log)
+    client(addr, "/http_file_server/moon.pkg", client_log, handle_response=reader => {
+      let expected = @fs.read_file("http_file_server/moon.pkg")
+      assert_eq(reader.read_all().binary(), expected.binary())
+    })
     client_log.write_string("\n\n")
     let tmp_file_name = "test.zip"
     let tmp_file = @fs.create(tmp_file_name, permission=0o644)
@@ -127,16 +130,6 @@ async test "basic" {
       #|HTTP/1.1 200 OK
       #|content-type: appliaction/octet-stream
       #|transfer-encoding: chunked
-      #|import {
-      #|  "moonbitlang/async",
-      #|  "moonbitlang/async/socket",
-      #|  "moonbitlang/async/fs",
-      #|  "moonbitlang/async/http",
-      #|  "moonbitlang/async/process",
-      #|  "moonbitlang/core/env",
-      #|}
-      #|
-      #|pkgtype(kind: "executable")
       #|
       #|
       #|HTTP/1.1 200 OK
