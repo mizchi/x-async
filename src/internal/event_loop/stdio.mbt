@@ -66,8 +66,8 @@ fn setup_stdio(id : Int32, context~ : String) -> IoHandle {
   // This allows multiple event loop inside a single program.
   register_hook(
     init=() => {
-      guard curr_loop.val is Some(evloop)
-      guard evloop.fds.get(fd) is None
+      guard! curr_loop.val is Some(evloop)
+      guard! evloop.fds.get(fd) is None
       evloop.fds[fd] = handle
     },
     exit=() => ignore(handle.detach_from_event_loop()),

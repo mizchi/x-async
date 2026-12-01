@@ -57,7 +57,7 @@ async test "timestamp for path" {
 #cfg(platform="windows")
 async test "mtime for path" {
   let path = "_build/timestamp_test"
-  @async.with_task_group(fn(group) {
+  @async.with_task_group(group => {
     @fs.write_file(path, "abcd", create=0o644, sync=Full)
     group.add_defer(() => @fs.remove(path))
     let mtime_1 = @fs.mtime(path)
@@ -112,7 +112,7 @@ async test "timestamp for opened file" {
 #cfg(platform="windows")
 async test "mtime for opened file" {
   let path = "_build/opened_file_timestamp_test"
-  @async.with_task_group(fn(group) {
+  @async.with_task_group(group => {
     @fs.write_file(path, "abcd", create=0o644, sync=Full)
     group.add_defer(() => @fs.remove(path))
     let file = @fs.open(path, mode=ReadWrite, sync=Full)
@@ -120,7 +120,7 @@ async test "mtime for opened file" {
     let mtime_1 = file.mtime()
     let ctime_1 = file.mtime()
     @async.sleep(600)
-    file.write_at("1234", position=0)
+    file.write_at(b"1234", position=0)
     let mtime_2 = file.mtime()
     let ctime_2 = file.mtime()
     assert_true(diff_timestamp(mtime_2, mtime_1) > 500_000_000)

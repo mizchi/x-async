@@ -137,8 +137,8 @@ pub fn IoHandle::from_fd(
   kind~ : @fd_util.FileKind,
   is_async~ : Bool = true,
 ) -> IoHandle raise {
-  guard curr_loop.val is Some(evloop)
-  guard evloop.fds.get(fd) is None
+  guard! curr_loop.val is Some(evloop)
+  guard! evloop.fds.get(fd) is None
   if is_async {
     evloop.poll.register(fd)
   }
@@ -158,7 +158,7 @@ pub fn IoHandle::from_fd(
 ///|
 #cfg(platform="windows")
 pub fn IoHandle::detach_from_event_loop(handle : IoHandle) -> @fd_util.Fd {
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   guard @fd_util.fd_is_valid(handle.fd) else { @fd_util.invalid_fd }
   evloop.fds.remove(handle.fd)
   let fd = handle.fd
@@ -194,7 +194,7 @@ async fn IoHandle::generic_read(
   result : IoResult,
   context~ : String,
 ) -> Int32 {
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   let n = read_ffi(handle.fd, result)
   if n >= 0 {
     // It is important to note that the logic here is correct
@@ -228,12 +228,12 @@ pub async fn IoHandle::read(
   context~ : String,
 ) -> Int32 {
   @coroutine.check_cancellation()
-  guard !handle.reading
+  guard! !handle.reading
   handle.reading = true
   defer {
     handle.reading = false
   }
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   if !handle.is_async {
     let job = Job::read(
       handle.fd,
@@ -288,8 +288,8 @@ pub async fn IoHandle::read_at(
   context~ : String,
 ) -> Int32 {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard handle.kind is Regular
+  guard! curr_loop.val is Some(evloop)
+  guard! handle.kind is Regular
   let job = Job::read(handle.fd, buf, offset, len, position~)
   let cancel = job_id => evloop.cancel_job_in_worker(job_id, context~)
   perform_job_in_worker(job, context~, cancel~) catch {
@@ -310,7 +310,7 @@ async fn IoHandle::generic_write(
   result : IoResult,
   context~ : String,
 ) -> Int32 {
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   let n = write_ffi(handle.fd, result)
   if n >= 0 {
     @coroutine.pause()
@@ -339,12 +339,12 @@ pub async fn IoHandle::write(
   context~ : String,
 ) -> Int32 {
   @coroutine.check_cancellation()
-  guard !handle.writing
+  guard! !handle.writing
   handle.writing = true
   defer {
     handle.writing = false
   }
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   if !handle.is_async {
     let job = Job::write(
       handle.fd,
@@ -382,8 +382,8 @@ pub async fn IoHandle::write_at(
   context~ : String,
 ) -> Unit {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard handle.kind is Regular
+  guard! curr_loop.val is Some(evloop)
+  guard! handle.kind is Regular
   let job = Job::write(handle.fd, buf, offset, len, position~)
   let cancel = job_id => evloop.cancel_job_in_worker(job_id, context~)
   ignore(perform_job_in_worker(job, context~, cancel~))

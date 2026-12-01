@@ -346,7 +346,7 @@ extern "C" fn Schannel::write(
 #cfg(platform="windows")
 pub impl @io.Writer for Tls with fn write_once(self, buf, offset~, len~) {
   let write_buf = self.transport.write_buf
-  guard write_buf.len == 0
+  guard! write_buf.len == 0
   let max_len = write_buf.buf.length() -
     write_buf.start -
     self.context.record_overhead()
@@ -414,4 +414,16 @@ pub extend Tls with @io.Reader::{
 
 ///|
 #cfg(platform="windows")
-pub extend Tls with @io.Writer::{write, write_once, write_reader, write_string}
+pub extend Tls with @io.Writer::{write, write_once, write_reader}
+
+///|
+#cfg(platform="windows")
+#deprecated("use write instead")
+pub async fn Tls::write_string(
+  self : Tls,
+  text : StringView,
+  encoding~ : @io.Encoding,
+) -> Unit {
+  guard encoding is UTF8
+  @io.Writer::write(self, text)
+}

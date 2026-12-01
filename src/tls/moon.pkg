@@ -1,3 +1,5 @@
+warnings = "-unused_package"
+
 import {
   "moonbitlang/async/io",
   "moonbitlang/async/semaphore",

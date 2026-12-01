@@ -31,8 +31,8 @@ pub async fn IoHandle::recvfrom(
   context~ : String,
 ) -> Int32 {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard !handle.reading
+  guard! curr_loop.val is Some(evloop)
+  guard! !handle.reading
   handle.reading = true
   defer {
     handle.reading = false
@@ -62,8 +62,8 @@ pub async fn IoHandle::sendto(
   context~ : String,
 ) -> Int32 {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard !handle.writing
+  guard! curr_loop.val is Some(evloop)
+  guard! !handle.writing
   handle.writing = true
   defer {
     handle.writing = false
@@ -98,8 +98,8 @@ pub async fn IoHandle::connect(
   context~ : String,
 ) -> Unit {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard !handle.writing
+  guard! curr_loop.val is Some(evloop)
+  guard! !handle.writing
   handle.writing = true
   defer {
     handle.writing = false
@@ -143,8 +143,8 @@ pub async fn IoHandle::accept(
   context~ : String,
 ) -> IoHandle {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard !handle.reading
+  guard! curr_loop.val is Some(evloop)
+  guard! !handle.reading
   handle.reading = true
   defer {
     handle.reading = false

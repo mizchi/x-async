@@ -120,11 +120,11 @@ fn EventLoop::new() -> EventLoop raise {
     fds: {},
     max_worker_count: 1024,
     job_id: 0,
-    job_queue: @deque.new(),
-    idle_workers: @deque.new(),
+    job_queue: @deque.Deque([]),
+    idle_workers: @deque.Deque([]),
     running_workers: {},
     jobs: {},
-    timers: @sorted_set.new(),
+    timers: @sorted_set.SortedSet([]),
   }
 }
 
