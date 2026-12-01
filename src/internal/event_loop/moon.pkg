@@ -1,0 +1,82 @@
+import {
+  "moonbitlang/async/os_error",
+  "moonbitlang/async/internal/coroutine",
+  "moonbitlang/async/internal/fd_util",
+  "moonbitlang/async/internal/c_buffer",
+  "moonbitlang/async/internal/os_string",
+  "moonbitlang/async/internal/time",
+}
+
+import {
+  "moonbitlang/async",
+} for "wbtest"
+
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/pipe",
+  "moonbitlang/async/fs",
+} for "test"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/cmp",
+  "moonbitlang/core/deque",
+  "moonbitlang/core/sorted_set",
+}
+
+#cfg(any(target = "wasm", target = "wasm-gc"))
+import {
+  "moonbitlang/async/wasi/clocks/monotonicClock",
+  "moonbitlang/async/wasi/io/poll",
+}
+
+#cfg(any(target = "js", target = "wasm", target = "wasm-gc"))
+import {
+  "moonbitlang/async/io",
+} for "test"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/encoding/utf8",
+} for "test"
+
+import {
+  "moonbitlang/core/json",
+} for "test"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/debug",
+} for "test"
+
+options(
+  targets: {
+    "event_loop.mbt": [ "native" ],
+    "io.mbt": [ "native" ],
+    "io_unix.mbt": [ "native" ],
+    "io_windows.mbt": [ "native" ],
+    "network.mbt": [ "native" ],
+    "network_unix.mbt": [ "native" ],
+    "network_windows.mbt": [ "native" ],
+    "fs.mbt": [ "native" ],
+    "stdio.mbt": [ "native" ],
+    "process.mbt": [ "native" ],
+    "poll.mbt": [ "native" ],
+    "thread_pool.mbt": [ "native" ],
+    "timer.mbt": [ "native" ],
+    "missing_close_test.mbt": [ "native" ],
+    "cancel_before_submit_test.mbt": [ "native" ],
+    "worker_wbtest.mbt": [ "native", "js" ],
+    "event_loop.js.mbt": [ "js" ],
+    "event_loop_wasm.mbt": [ "wasm" ],
+    "event_loop_wasmgc.mbt": [ "wasm-gc" ],
+  },
+  "native-stub": [
+    "epoll.c",
+    "kqueue.c",
+    "iocp.c",
+    "thread_pool.c",
+    "io_unix.c",
+    "io_windows.c",
+  ],
+)

@@ -28,8 +28,8 @@ async fn writer(log : StringBuilder, w : @io.PipeWrite) -> Unit {
 
 ///|
 async test "read_all basic" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
     defer r.close()
     root.spawn_bg(() => writer(log, w))
@@ -39,10 +39,10 @@ async test "read_all basic" {
 
 ///|
 async test "read_all large data" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
     defer r.close()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
       w.write(Bytes::make(4097, 0))
     })

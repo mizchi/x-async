@@ -22,7 +22,7 @@ pub struct File {
 }
 
 ///|
-pub fn File::fd(self : File) -> Int {
+pub fn File::fd(self : File) -> Int32 {
   let @wasiFs.Descriptor(fd) = self.descriptor
   fd
 }
@@ -67,10 +67,10 @@ fn descriptor_type_to_kind(t : @wasiFs.DescriptorType) -> FileKind {
 pub fn open(
   path : String,
   mode~ : Mode,
-  _sync? : SyncMode = NoSync,
-  append? : Bool = false,
-  create? : Int,
-  truncate? : Bool = false
+  _sync~ : SyncMode = NoSync,
+  append~ : Bool = false,
+  create? : Int32,
+  truncate~ : Bool = false,
 ) -> File raise {
   let root = get_root_dir()
 
@@ -86,12 +86,8 @@ pub fn open(
 
   let mut desc_flags = @wasiFs.DescriptorFlags::default()
   match mode {
-    ReadOnly => {
-      desc_flags = desc_flags.set(@wasiFs.DescriptorFlagsFlag::READ)
-    }
-    WriteOnly => {
-      desc_flags = desc_flags.set(@wasiFs.DescriptorFlagsFlag::WRITE)
-    }
+    ReadOnly => desc_flags = desc_flags.set(@wasiFs.DescriptorFlagsFlag::READ)
+    WriteOnly => desc_flags = desc_flags.set(@wasiFs.DescriptorFlagsFlag::WRITE)
     ReadWrite => {
       desc_flags = desc_flags.set(@wasiFs.DescriptorFlagsFlag::READ)
       desc_flags = desc_flags.set(@wasiFs.DescriptorFlagsFlag::WRITE)
@@ -106,23 +102,36 @@ pub fn open(
         Ok(t) => descriptor_type_to_kind(t)
         Err(_) => Unknown
       }
-      { descriptor, kind }
+      { descriptor, kind, }
     }
-    Err(e) => raise FsError(e.to_string())
+    Err(e) => raise FsError(Show::to_string(e))
   }
 }
 
 ///|
 /// Create a new file
-pub fn create(path : String, permission~ : Int, _sync? : SyncMode = NoSync) -> File raise {
+pub fn create(
+  path : String,
+  permission~ : Int32,
+  _sync~ : SyncMode = NoSync,
+) -> File raise {
   ignore(permission)
   open(path, mode=WriteOnly, create=0o644, truncate=true)
 }
 
 ///|
 /// Read from a file
-pub fn File::read(self : File, buf : FixedArray[Byte], offset? : Int = 0, max_len? : Int = buf.length() - offset) -> Int raise {
-  match self.descriptor.read(max_len.to_int64().reinterpret_as_uint64(), offset.to_int64().reinterpret_as_uint64()) {
+pub fn File::read(
+  self : File,
+  buf : FixedArray[Byte],
+  offset~ : Int32 = 0,
+  max_len~ : Int32 = buf.length() - offset,
+) -> Int32 raise {
+  match
+    self.descriptor.read(
+      max_len.to_int64().reinterpret_as_uint64(),
+      offset.to_int64().reinterpret_as_uint64(),
+    ) {
     Ok((data, _eof)) => {
       let len = data.length()
       for i in 0..<len {
@@ -130,7 +139,7 @@ pub fn File::read(self : File, buf : FixedArray[Byte], offset? : Int = 0, max_le
       }
       len
     }
-    Err(e) => raise FsError(e.to_string())
+    Err(e) => raise FsError(Show::to_string(e))
   }
 }
 
@@ -140,7 +149,7 @@ pub fn File::write(self : File, data : Bytes) -> Unit raise {
   let buf = data.to_fixedarray()
   match self.descriptor.write(buf, 0UL) {
     Ok(_) => ()
-    Err(e) => raise FsError(e.to_string())
+    Err(e) => raise FsError(Show::to_string(e))
   }
 }
 
@@ -154,7 +163,7 @@ pub fn read_file(path : String) -> Bytes raise {
     Ok(stat) => stat.size.to_int()
     Err(e) => {
       file.close()
-      raise FsError(e.to_string())
+      raise FsError(Show::to_string(e))
     }
   }
 
@@ -179,12 +188,12 @@ pub fn read_file(path : String) -> Bytes raise {
 pub fn write_file(
   path : String,
   content : Bytes,
-  _sync? : SyncMode = Data,
-  _append? : Bool = false,
-  create~ : Int = 0o644,
-  truncate~ : Bool = true
+  _sync~ : SyncMode = Data,
+  _append~ : Bool = false,
+  create~ : Int32 = 0o644,
+  truncate~ : Bool = true,
 ) -> Unit raise {
-  let file = open(path, mode=WriteOnly, create=create, truncate=truncate)
+  let file = open(path, mode=WriteOnly, create~, truncate~)
   file.write(content)
   file.close()
 }
@@ -195,18 +204,18 @@ pub fn remove(path : String) -> Unit raise {
   let root = get_root_dir()
   match root.unlink_file_at(path) {
     Ok(_) => ()
-    Err(e) => raise FsError(e.to_string())
+    Err(e) => raise FsError(Show::to_string(e))
   }
 }
 
 ///|
 /// Create a directory
-pub fn mkdir(path : String, permission~ : Int = 0o755) -> Unit raise {
+pub fn mkdir(path : String, permission~ : Int32 = 0o755) -> Unit raise {
   ignore(permission)
   let root = get_root_dir()
   match root.create_directory_at(path) {
     Ok(_) => ()
-    Err(e) => raise FsError(e.to_string())
+    Err(e) => raise FsError(Show::to_string(e))
   }
 }
 
@@ -216,7 +225,7 @@ pub fn rmdir(path : String) -> Unit raise {
   let root = get_root_dir()
   match root.remove_directory_at(path) {
     Ok(_) => ()
-    Err(e) => raise FsError(e.to_string())
+    Err(e) => raise FsError(Show::to_string(e))
   }
 }
 

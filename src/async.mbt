@@ -61,7 +61,9 @@ pub fn is_cancellation_error(error : Error) -> Bool {
 }
 
 ///|
-pub suberror TimeoutError derive(Show, ToJson)
+#warnings("-deprecated_syntax")
+#derive(Show, ToJson)
+pub suberror TimeoutError
 
 ///|
 /// `with_timeout(timeout, f)` run the async function `f`.
@@ -75,12 +77,12 @@ pub suberror TimeoutError derive(Show, ToJson)
 ///   `with_timeout` will fail with `TimeoutError`,
 ///   or the value of `error`, if explicitly specified.
 pub async fn[X] with_timeout(
-  time : Int,
+  time : Int32,
   f : async () -> X,
-  error? : Error = TimeoutError,
+  error~ : Error = TimeoutError,
 ) -> X {
-  with_task_group(fn(group) {
-    group.spawn_bg(no_wait=true, fn() {
+  with_task_group(async fn(group) {
+    group.spawn_bg(no_wait=true, async fn() {
       sleep(time)
       raise error
     })
@@ -98,9 +100,9 @@ pub async fn[X] with_timeout(
 ///
 /// - If `f` is still running after `timeout` milliseconds,
 /// ` with_timeout_opt` will return `None` immediately, and `f` will be cancelled.
-pub async fn[X] with_timeout_opt(time : Int, f : async () -> X) -> X? {
-  with_task_group(fn(group) {
-    group.spawn_bg(no_wait=true, fn() {
+pub async fn[X] with_timeout_opt(time : Int32, f : async () -> X) -> X? {
+  with_task_group(async fn(group) {
+    group.spawn_bg(no_wait=true, async fn() {
       sleep(time)
       group.return_immediately(None)
     })
@@ -160,8 +162,8 @@ pub type CondVar = @cond_var.Cond
 ///   the delay will be multiplied by `factor`, but will never exceed `maximum`.
 pub(all) enum RetryMethod {
   Immediate
-  FixedDelay(Int)
-  ExponentialDelay(initial~ : Int, factor~ : Double, maximum~ : Int)
+  FixedDelay(Int32)
+  ExponentialDelay(initial~ : Int32, factor~ : Double, maximum~ : Int32)
 }
 
 ///|
@@ -185,7 +187,7 @@ pub(all) enum RetryMethod {
 // labelled argument `retry` of `spawn_loop`.
 async fn[X] moonbitlang_async_retry(
   strategy : RetryMethod,
-  max_retry? : Int,
+  max_retry? : Int32,
   fatal_error? : (Error) -> Bool,
   f : async () -> X,
 ) -> X {
@@ -241,7 +243,7 @@ async fn[X] moonbitlang_async_retry(
 /// If not specified, all tasks run at once.
 pub async fn[X] all(
   tasks : ArrayView[async () -> X],
-  max_concurrent? : Int,
+  max_concurrent? : Int32,
 ) -> Array[X] {
   let semaphore = if max_concurrent is Some(p) {
     Some(@semaphore.Semaphore::new(p))
@@ -249,17 +251,19 @@ pub async fn[X] all(
     None
   }
   let results = Array::make(tasks.length(), None)
-  with_task_group(tg => for i, task in tasks {
-    if semaphore is Some(sem) {
-      sem.acquire()
+  with_task_group(tg => {
+    for i, task in tasks {
+      if semaphore is Some(sem) {
+        sem.acquire()
+      }
+      tg.spawn_bg(async fn() {
+        // We rely on the assumption that the task spawned will 100% executed
+        // even if it is cancelled, so that we can release the semaphore properly.
+        defer (if semaphore is Some(sem) { sem.release() })
+        let result = task()
+        results[i] = Some(result)
+      })
     }
-    tg.spawn_bg(fn() {
-      // We rely on the assumption that the task spawned will 100% executed
-      // even if it is cancelled, so that we can release the semaphore properly.
-      defer (if semaphore is Some(sem) { sem.release() })
-      let result = task()
-      results[i] = Some(result)
-    })
   })
   results.map(r => r.unwrap())
 }
@@ -279,10 +283,11 @@ pub async fn[X] all(
 ///
 /// `any` requires at least one task and will fail if the array is empty.
 #callsite(autofill(loc))
+#warnings("-fragile_catch_all")
 pub async fn[X] any(
   tasks : ArrayView[async () -> X],
-  max_concurrent? : Int,
-  allow_failure? : Bool = false,
+  max_concurrent? : Int32,
+  allow_failure~ : Bool = false,
   loc~ : SourceLoc,
 ) -> X {
   let semaphore = if max_concurrent is Some(p) {
@@ -295,22 +300,24 @@ pub async fn[X] any(
   }
   let mut result = None
   let mut last_err = None
-  with_task_group(tg => for task in tasks {
-    if semaphore is Some(sem) {
-      sem.acquire()
-    }
-    tg.spawn_bg(allow_failure~, fn() {
-      // We rely on the assumption that the task spawned will 100% executed
-      // even if it is cancelled, so that we can release the semaphore properly.
-      defer (if semaphore is Some(sem) { sem.release() })
-      result = Some(task()) catch {
-        e => {
-          last_err = Some(e)
-          raise e
-        }
+  with_task_group(tg => {
+    for task in tasks {
+      if semaphore is Some(sem) {
+        sem.acquire()
       }
-      tg.return_immediately(())
-    })
+      tg.spawn_bg(allow_failure~, async fn() {
+        // We rely on the assumption that the task spawned will 100% executed
+        // even if it is cancelled, so that we can release the semaphore properly.
+        defer (if semaphore is Some(sem) { sem.release() })
+        result = Some(task()) catch {
+          e => {
+            last_err = Some(e)
+            raise e
+          }
+        }
+        tg.return_immediately(())
+      })
+    }
   })
   if result is Some(result) {
     result

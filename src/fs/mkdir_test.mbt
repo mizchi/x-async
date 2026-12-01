@@ -20,7 +20,7 @@ async test "mkdir" {
   let result = @fs.readdir(path, sort=true)
   @fs.remove("\{path}/file")
   @fs.rmdir(path)
-  inspect(result, content="[\"file\"]")
+  assert_eq(result, ["file"])
 }
 
 ///|
@@ -32,7 +32,7 @@ async test "rmdir recursive" {
   @fs.mkdir("\{path}/inner", permission=0o755)
   @fs.write_file("\{path}/inner/file", "", create=0o644)
   @fs.symlink("\{path}/symlink", target="../../target")
-  let result = try? @fs.rmdir(path)
+  let result = Ok(@fs.rmdir(path)) catch { error => Err(error) }
   @fs.rmdir(path, recursive=true)
   assert_true(result is Err(_))
 }
@@ -44,9 +44,9 @@ async test "mkdir recursive" {
     let path = "\{base_path}/test//directory"
     @fs.mkdir(path, permission=0o755, recursive=true)
     group.add_defer(() => @fs.rmdir(base_path, recursive=true))
-    @json.inspect(@fs.readdir(base_path), content=["test"])
-    @json.inspect(@fs.readdir("\{base_path}/test"), content=["directory"])
-    @json.inspect(@fs.readdir("\{base_path}/test/directory"), content=[])
+    @json.json_inspect(@fs.readdir(base_path), content=["test"])
+    @json.json_inspect(@fs.readdir("\{base_path}/test"), content=["directory"])
+    @json.json_inspect(@fs.readdir("\{base_path}/test/directory"), content=[])
   })
 }
 
@@ -58,8 +58,8 @@ async test "mkdir recursive windows" {
     let path = "\{base_path}\\test\\\\directory"
     @fs.mkdir(path, permission=0o755, recursive=true)
     group.add_defer(() => @fs.rmdir(base_path, recursive=true))
-    @json.inspect(@fs.readdir(base_path), content=["test"])
-    @json.inspect(@fs.readdir("\{base_path}\\test"), content=["directory"])
-    @json.inspect(@fs.readdir("\{base_path}\\test/directory"), content=[])
+    @json.json_inspect(@fs.readdir(base_path), content=["test"])
+    @json.json_inspect(@fs.readdir("\{base_path}\\test"), content=["directory"])
+    @json.json_inspect(@fs.readdir("\{base_path}\\test/directory"), content=[])
   })
 }

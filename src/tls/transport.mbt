@@ -49,6 +49,7 @@ fn Transport::new(reader : &@io.Reader, writer : &@io.Writer) -> Transport {
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async fn Transport::read_more(self : Transport) -> Unit {
   self.read_lock.acquire()
   defer self.read_lock.release()
@@ -75,6 +76,7 @@ async fn Transport::read_more(self : Transport) -> Unit {
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async fn Transport::flush_write(self : Transport, flush_all~ : Bool) -> Unit {
   self.write_lock.acquire()
   defer self.write_lock.release()

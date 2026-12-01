@@ -26,10 +26,11 @@
 ///   an IPv6 connection will only be returned if no IPv4 address is available
 /// - if `protocol` is `OnlyV6`,
 ///   `connect_to_host` will fail if no IPv4 address is available
+#warnings("-fragile_catch_all")
 pub async fn Tcp::connect_to_host(
   host : String,
-  port~ : Int,
-  protocol? : IpProtocolPreference = NoPreference,
+  port~ : Int32,
+  protocol~ : IpProtocolPreference = NoPreference,
 ) -> Tcp {
   let context = "@socket.Tcp::connect_to_host()"
   let ai = match @event_loop.getaddrinfo(host, context~) {
@@ -40,15 +41,15 @@ pub async fn Tcp::connect_to_host(
   let mut result = None
   let mut conn_err = None
   async fn connect_with_protocol(protocol : IpProtocolPreference) {
-    @async.with_task_group(fn(group) {
-      for ai = ai; not(ai.is_null()); ai = ai.next() {
+    @async.with_task_group(async fn(group) {
+      for ai = ai; !ai.is_null(); ai = ai.next() {
         let addr = ai.to_addr(port)
         match (protocol, addr.is_ipv6()) {
           (OnlyV4 | FavorV4, true) => continue
           (OnlyV6 | FavorV6, false) => continue
           _ => ()
         }
-        group.spawn_bg(allow_failure=true, fn() {
+        group.spawn_bg(allow_failure=true, async fn() {
           let conn = Tcp::connect(addr) catch {
             err => {
               if conn_err is None {

@@ -1,0 +1,22 @@
+// The generated bindings preserve the WIT result types.
+warnings = "-44-result_error_return"
+
+#cfg(any(target = "wasm", target = "wasm-gc"))
+import {
+  "moonbitlang/async/wasi/io/error",
+  "moonbitlang/async/wasi/io/poll",
+  "moonbitlang/async/wasi/io/streams",
+}
+
+#cfg(target = "wasm")
+import {
+  "moonbitlang/core/encoding/utf8",
+}
+
+options(
+  targets: {
+    "ffi.mbt": [ "wasm-gc" ],
+    "ffi_wasm.mbt": [ "wasm" ],
+    "top.mbt": [ "wasm-gc", "wasm" ],
+  },
+)

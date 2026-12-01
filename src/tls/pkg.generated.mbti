@@ -3,23 +3,22 @@ package "moonbitlang/async/tls"
 
 import {
   "moonbitlang/async/io",
+  "moonbitlang/core/json",
 }
 
 // Values
-pub fn rand_bytes(Int) -> Bytes raise
+pub fn rand_bytes(Int32) -> Bytes raise
 
 pub fn sha1(Bytes) -> Bytes
 
 // Errors
+#derive(Show, @json.ToJson)
 pub suberror ConnectionClosed
-pub impl Show for ConnectionClosed
-pub impl ToJson for ConnectionClosed
 
+#derive(Show, @json.ToJson)
 pub suberror TlsError {
   TlsError(String)
 }
-pub impl Show for TlsError
-pub impl ToJson for TlsError
 
 // Types and methods
 #alias(TLS, deprecated)
@@ -27,9 +26,19 @@ type Tls
 pub async fn[Inner : @io.Reader + @io.Writer] Tls::client(Inner, verify? : Bool, host? : String, sni? : Bool) -> Self
 pub async fn[R : @io.Reader, W : @io.Writer] Tls::client_from_pair(R, W, verify? : Bool, host? : String, sni? : Bool) -> Self
 pub fn Tls::close(Self) -> Unit
+pub async fn Tls::drop(Self, Int32) -> Int32
+pub async fn Tls::read(Self, FixedArray[Byte], offset? : Int32, max_len? : Int32) -> Int32
+pub async fn Tls::read_all(Self) -> &@io.Data
+pub async fn Tls::read_exactly(Self, Int32) -> Bytes
+pub async fn Tls::read_some(Self, max_len? : Int32) -> Bytes?
+pub async fn Tls::read_until(Self, StringView) -> String?
 pub async fn[Inner : @io.Reader + @io.Writer] Tls::server(Inner, private_key_file~ : String, private_key_type~ : X509FileType, certificate_file~ : String, certificate_type~ : X509FileType) -> Self
 pub async fn[R : @io.Reader, W : @io.Writer] Tls::server_from_pair(R, W, private_key_file~ : String, private_key_type~ : X509FileType, certificate_file~ : String, certificate_type~ : X509FileType) -> Self
 pub async fn Tls::shutdown(Self) -> Unit
+pub async fn Tls::write(Self, &@io.Data) -> Unit
+pub async fn Tls::write_once(Self, Bytes, offset~ : Int32, len~ : Int32) -> Int32
+pub async fn Tls::write_reader(Self, &@io.Reader) -> Unit
+pub async fn Tls::write_string(Self, StringView, encoding~ : @io.Encoding) -> Unit
 pub impl @io.Reader for Tls
 pub impl @io.Writer for Tls
 
@@ -41,4 +50,3 @@ pub(all) enum X509FileType {
 // Type aliases
 
 // Traits
-

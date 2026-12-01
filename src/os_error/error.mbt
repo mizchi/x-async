@@ -13,25 +13,25 @@
 // limitations under the License.
 
 ///|
-pub extern "C" fn get_errno() -> Int = "moonbitlang_async_get_errno"
+pub extern "C" fn get_errno() -> Int32 = "moonbitlang_async_get_errno"
 
 ///|
-extern "C" fn errno_is_nonblocking_io_error(errno : Int) -> Bool = "moonbitlang_async_is_nonblocking_io_error"
+extern "C" fn errno_is_nonblocking_io_error(errno : Int32) -> Bool = "moonbitlang_async_is_nonblocking_io_error"
 
 ///|
-extern "C" fn errno_is_EINTR(errno : Int) -> Bool = "moonbitlang_async_is_EINTR"
+extern "C" fn errno_is_EINTR(errno : Int32) -> Bool = "moonbitlang_async_is_EINTR"
 
 ///|
-extern "C" fn errno_is_ENOENT(errno : Int) -> Bool = "moonbitlang_async_is_ENOENT"
+extern "C" fn errno_is_ENOENT(errno : Int32) -> Bool = "moonbitlang_async_is_ENOENT"
 
 ///|
-extern "C" fn errno_is_EEXIST(errno : Int) -> Bool = "moonbitlang_async_is_EEXIST"
+extern "C" fn errno_is_EEXIST(errno : Int32) -> Bool = "moonbitlang_async_is_EEXIST"
 
 ///|
-extern "C" fn errno_is_EACCES(errno : Int) -> Bool = "moonbitlang_async_is_EACCES"
+extern "C" fn errno_is_EACCES(errno : Int32) -> Bool = "moonbitlang_async_is_EACCES"
 
 ///|
-extern "C" fn errno_is_ECONNREFUSED(errno : Int) -> Bool = "moonbitlang_async_is_ECONNREFUSED"
+extern "C" fn errno_is_ECONNREFUSED(errno : Int32) -> Bool = "moonbitlang_async_is_ECONNREFUSED"
 
 ///|
 pub fn is_nonblocking_io_error() -> Bool {
@@ -39,31 +39,31 @@ pub fn is_nonblocking_io_error() -> Bool {
 }
 
 ///|
-extern "C" fn strerror(errno : Int) -> @c_buffer.Buffer = "moonbitlang_async_errno_to_string"
+extern "C" fn strerror(errno : Int32) -> @c_buffer.Buffer = "moonbitlang_async_errno_to_string"
 
 ///|
 extern "C" fn free_errno_str(str : @c_buffer.Buffer) = "moonbitlang_async_free_errno_str"
 
 ///|
 #internal(internal, "for internal use only")
-pub fn errno_to_string(errno : Int) -> String {
+pub fn errno_to_string(errno : Int32) -> String {
   let c_str = strerror(errno)
   defer free_errno_str(c_str)
-  @os_string.decode(c_str).trim_end(chars="\r\n").to_string()
+  @os_string.decode(c_str).trim_end(chars="\r\n").to_owned()
 }
 
 ///|
+#derive(ToJson)
 pub(all) suberror OSError {
-  OSError(Int, context~ : String)
-} derive(ToJson)
+  OSError(Int32, context~ : String)
+}
 
 ///|
-pub impl Show for OSError with output(self, logger) -> Unit {
+pub impl Show for OSError with fn output(self, logger) -> Unit {
   let OSError(errno, context~) = self
-  logger
-  ..write_string("OSError(")
-  ..write_object("\{context}: \{errno_to_string(errno)}")
-  ..write_string(")")
+  logger.write_string("OSError(")
+  logger.write_string("\{context}: \{errno_to_string(errno)}")
+  logger.write_string(")")
 }
 
 ///|
@@ -113,3 +113,6 @@ pub fn check_errno(context : String) -> Unit raise OSError {
     raise OSError(err_code, context~)
   }
 }
+
+///|
+pub extend OSError with Show::{to_string, output}

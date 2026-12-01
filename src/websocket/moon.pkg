@@ -1,0 +1,58 @@
+import {
+  "moonbitlang/async/io",
+  "moonbitlang/async/tls",
+  "moonbitlang/async/http",
+  "moonbitlang/async/semaphore",
+  "moonbitlang/async/internal/coroutine",
+}
+
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/socket",
+  "moonbitlang/async/process",
+} for "test"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/cmp",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/random",
+}
+
+#cfg(any(target = "js", target = "wasm", target = "wasm-gc"))
+import {
+  "moonbitlang/async/aqueue",
+} for "test"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/json",
+} for "test"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/debug",
+} for "test"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/debug",
+} for "wbtest"
+
+options(
+  targets: {
+    "client.mbt": [ "native" ],
+    "conn.mbt": [ "native" ],
+    "pkg.generated.mbti": [ "native" ],
+    "server.mbt": [ "native" ],
+    "types.mbt": [ "native" ],
+    "types_wbtest.mbt": [ "native" ],
+    "utils.mbt": [ "native" ],
+    "websocket_test.mbt": [ "native" ],
+    "utf8_validation_wbtest.mbt": [ "native" ],
+    "utf8_validation_test.mbt": [ "native" ],
+    "external_client_test.mbt": [ "native" ],
+    "bad_client_test.mbt": [ "native" ],
+    "control_test.mbt": [ "native" ],
+  },
+)

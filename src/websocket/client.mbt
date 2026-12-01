@@ -32,7 +32,7 @@
 pub async fn Conn::from_http_client(
   conn : @http.Client,
   path : String,
-  extra_headers? : Map[String, String] = {},
+  extra_headers~ : Map[String, String] = {},
 ) -> Conn {
   // Ref : https://datatracker.ietf.org/doc/html/rfc6455#section-4.1
   let seed = @tls.rand_bytes(32)
@@ -49,40 +49,34 @@ pub async fn Conn::from_http_client(
   extra_headers["Upgrade"] = "websocket"
   extra_headers["Sec-WebSocket-Key"] = key
   extra_headers["Sec-WebSocket-Version"] = "13"
-  try {
-    let response = conn..request(Get, path, extra_headers~).end_request()
-    guard response.code is 101 else {
-      raise InvalidHandshake(
-        "Server did not respond with 101 Switching Protocols: \{response.code} \{response.reason}",
-      )
-    }
-
-    // Validate WebSocket handshake headers
-    guard response.headers.get("upgrade") is Some(upgrade) &&
-      upgrade.to_lower() == "websocket" else {
-      raise InvalidHandshake("Missing or invalid Upgrade header")
-    }
-    guard response.headers.get("connection") is Some(connection) &&
-      connection.to_lower().contains("upgrade") else {
-      raise InvalidHandshake("Missing or invalid Connection header")
-    }
-    guard response.headers.get("sec-websocket-accept") is Some(accept_key) else {
-      raise InvalidHandshake("Missing Sec-WebSocket-Accept header")
-    }
-    let expected_accept_key = generate_accept_key(key)
-    guard accept_key == expected_accept_key else {
-      raise InvalidHandshake(
-        "Invalid Sec-WebSocket-Accept value: \{accept_key} != \{expected_accept_key}",
-      )
-    }
-    conn.enter_passthrough_mode()
-    Conn::new(conn, 4096, mask=Some(rand))
-  } catch {
-    err => {
-      conn.close()
-      raise err
-    }
+  errdefer conn.close()
+  let response = conn..request(Get, path, extra_headers~).end_request()
+  guard response.code is 101 else {
+    raise InvalidHandshake(
+      "Server did not respond with 101 Switching Protocols: \{response.code} \{response.reason}",
+    )
   }
+
+  // Validate WebSocket handshake headers
+  guard response.headers.get("upgrade") is Some(upgrade) &&
+    upgrade.to_lower() == "websocket" else {
+    raise InvalidHandshake("Missing or invalid Upgrade header")
+  }
+  guard response.headers.get("connection") is Some(connection) &&
+    connection.to_lower().contains("upgrade") else {
+    raise InvalidHandshake("Missing or invalid Connection header")
+  }
+  guard response.headers.get("sec-websocket-accept") is Some(accept_key) else {
+    raise InvalidHandshake("Missing Sec-WebSocket-Accept header")
+  }
+  let expected_accept_key = generate_accept_key(key)
+  guard accept_key == expected_accept_key else {
+    raise InvalidHandshake(
+      "Invalid Sec-WebSocket-Accept value: \{accept_key} != \{expected_accept_key}",
+    )
+  }
+  conn.enter_passthrough_mode()
+  Conn::new(conn, 4096, mask=Some(rand))
 }
 
 ///|
@@ -108,7 +102,7 @@ pub async fn Conn::from_http_client(
 #as_free_fn
 pub async fn Conn::connect(
   url : String,
-  headers? : Map[String, String] = {},
+  headers~ : Map[String, String] = {},
   proxy? : @http.Client,
 ) -> Conn {
   guard url.find("://") is Some(protocol_len) else {
@@ -122,9 +116,9 @@ pub async fn Conn::connect(
   }
   let url = url[protocol_len + 3:]
   let (host, path) = if url.find("/") is Some(i) {
-    (url[:i].to_string(), url[i:].to_string())
+    (url[:i].to_owned(), url[i:].to_owned())
   } else {
-    (url.to_string(), "/")
+    (url.to_owned(), "/")
   }
   let path = if path == "" { "/" } else { path }
   let conn = @http.Client::new("\{http_protocol}://\{host}", proxy?)

@@ -23,7 +23,7 @@ pub async fn spawn(
   stderr~ : @fd_util.Fd,
   cwd~ : @os_string.OsString?,
   context~ : String,
-) -> Int {
+) -> Int32 {
   perform_job_in_worker(
     Job::spawn(path, args, env, stdin, stdout, stderr, cwd),
     context~,
@@ -40,7 +40,7 @@ pub async fn spawn(
   stderr~ : @fd_util.Fd,
   cwd~ : @os_string.OsString?,
   context~ : String,
-) -> Int {
+) -> Int32 {
   perform_job_in_worker(
     Job::spawn(command_line, env, stdin, stdout, stderr, cwd),
     context~,
@@ -49,14 +49,14 @@ pub async fn spawn(
 
 ///|
 #cfg(not(platform="windows"))
-pub async fn wait_pid(pid : Int, context~ : String) -> Unit {
-  guard curr_loop.val is Some(evloop)
+pub async fn wait_pid(pid : Int32, context~ : String) -> Unit {
+  guard! curr_loop.val is Some(evloop)
   ignore(context)
   let alt_id = match evloop.poll.register_pid(pid) {
     Running(id) => id
     Stopped => return
   }
-  guard evloop.pids.get(alt_id) is None
+  guard! evloop.pids.get(alt_id) is None
   evloop.pids[alt_id] = @coroutine.current_coroutine()
   defer {
     evloop.pids.remove(alt_id)
@@ -67,7 +67,7 @@ pub async fn wait_pid(pid : Int, context~ : String) -> Unit {
 
 ///|
 #cfg(platform="windows")
-pub async fn wait_pid(pid : Int, context~ : String) -> Unit {
+pub async fn wait_pid(pid : Int32, context~ : String) -> Unit {
   let job = Job::wait_for_process(pid)
   perform_job_in_worker(job, context~, cancel=_ => {
     job.cancel_process_waiter()

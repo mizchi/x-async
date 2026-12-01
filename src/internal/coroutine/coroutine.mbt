@@ -22,7 +22,7 @@ priv enum State {
 
 ///|
 struct Coroutine {
-  coro_id : Int
+  coro_id : Int32
   mut state : State
   mut shielded : Bool
   mut cancelled : Bool
@@ -31,13 +31,13 @@ struct Coroutine {
 }
 
 ///|
-pub impl Eq for Coroutine with equal(c1, c2) {
+pub impl Eq for Coroutine with fn equal(c1, c2) {
   c1.coro_id == c2.coro_id
 }
 
 ///|
-pub impl Hash for Coroutine with hash_combine(self, hasher) {
-  self.coro_id.hash_combine(hasher)
+pub impl Hash for Coroutine with fn hash_combine(self, hasher) {
+  Hash::hash_combine(self.coro_id, hasher)
 }
 
 ///|
@@ -49,7 +49,7 @@ pub fn Coroutine::wake(self : Coroutine) -> Unit {
 ///|
 pub fn is_being_cancelled() -> Bool {
   let coro = current_coroutine()
-  coro.cancelled && not(coro.shielded)
+  coro.cancelled && !coro.shielded
 }
 
 ///|
@@ -60,24 +60,26 @@ pub fn check_cancellation() -> Unit raise {
 }
 
 ///|
-pub(all) suberror Cancelled derive(Show)
+#warnings("-deprecated_syntax")
+#derive(Show)
+pub(all) suberror Cancelled
 
 ///|
 pub fn Coroutine::cancel(self : Coroutine) -> Unit {
   self.cancelled = true
-  if not(self.shielded || self.ready) {
+  if !(self.shielded || self.ready) {
     self.wake()
   }
 }
 
 ///|
 pub async fn pause() -> Unit {
-  guard scheduler.curr_coro is Some(coro)
-  if coro.cancelled && not(coro.shielded) {
+  guard! scheduler.curr_coro is Some(coro)
+  if coro.cancelled && !coro.shielded {
     raise Cancelled
   }
   async_suspend(fn(ok_cont, err_cont) {
-    guard coro.state is Running
+    guard! coro.state is Running
     coro.state = Suspend(ok_cont~, err_cont~)
     coro.ready = true
     scheduler.run_later.push_back(coro)
@@ -86,8 +88,8 @@ pub async fn pause() -> Unit {
 
 ///|
 pub async fn suspend() -> Unit {
-  guard scheduler.curr_coro is Some(coro)
-  if coro.cancelled && not(coro.shielded) {
+  guard! scheduler.curr_coro is Some(coro)
+  if coro.cancelled && !coro.shielded {
     raise Cancelled
   }
   scheduler.blocking += 1
@@ -95,7 +97,7 @@ pub async fn suspend() -> Unit {
     scheduler.blocking -= 1
   }
   async_suspend(fn(ok_cont, err_cont) {
-    guard coro.state is Running
+    guard! coro.state is Running
     coro.state = Suspend(ok_cont~, err_cont~)
   })
 }
@@ -107,12 +109,12 @@ pub fn spawn(f : async () -> Unit) -> Coroutine {
     state: Running,
     ready: true,
     shielded: true,
-    downstream: Set::new(),
+    downstream: Set([]),
     coro_id: scheduler.coro_id,
     cancelled: false,
   }
   fn run(_) {
-    run_async(fn() {
+    run_async(() => {
       coro.shielded = false
       try f() catch {
         err => coro.state = Fail(err)
@@ -142,22 +144,19 @@ pub fn Coroutine::unwrap(self : Coroutine) -> Unit raise {
 
 ///|
 pub async fn Coroutine::wait(target : Coroutine) -> Unit {
-  guard scheduler.curr_coro is Some(coro)
-  guard not(physical_equal(coro, target))
+  guard! scheduler.curr_coro is Some(coro)
+  guard! !physical_equal(coro, target)
   match target.state {
     Done => return
     Fail(err) => raise err
     Running | Suspend(_) => ()
   }
-  target.downstream.add(coro)
-  try suspend() catch {
-    err => {
-      target.downstream.remove(coro)
-      raise err
-    }
-  } noraise {
-    _ => target.unwrap()
+  target.downstream.insert(coro)
+  {
+    errdefer target.downstream.remove(coro)
+    suspend()
   }
+  target.unwrap()
 }
 
 ///|
@@ -171,9 +170,9 @@ pub fn Coroutine::check_error(coro : Coroutine) -> Unit raise {
 ///|
 pub async fn[X] protect_from_cancel(
   f : async () -> X,
-  resume_on_cancel? : Bool = false,
+  resume_on_cancel~ : Bool = false,
 ) -> X {
-  guard scheduler.curr_coro is Some(coro)
+  guard! scheduler.curr_coro is Some(coro)
   if coro.shielded {
     // already in a shield, do nothing
     f()

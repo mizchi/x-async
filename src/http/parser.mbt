@@ -15,8 +15,8 @@
 ///|
 priv enum BodyKind {
   Empty
-  Fixed(Int)
-  Chunked(Int)
+  Fixed(Int32)
+  Chunked(Int32)
   PassThrough
 }
 
@@ -32,15 +32,17 @@ priv struct Reader {
 /// Create a new HTTP reader wrapping around existing reader `transport`.
 /// The HTTP reader will read data from `transport`.
 fn[R : @io.Reader] Reader::new(transport : R) -> Reader {
-  { body: Empty, transport, read_buf: @io.ReaderBuffer::new() }
+  { body: Empty, transport, read_buf: @io.ReaderBuffer::new(), }
 }
 
 ///|
+#warnings("-deprecated_syntax")
+#derive(Show, ToJson)
 pub suberror HttpProtocolError {
   BadRequest
   HttpVersionNotSupported(String)
   NotImplemented
-} derive(Show, ToJson)
+}
 
 ///|
 /// Read from the body of the HTTP request/response
@@ -48,7 +50,7 @@ pub suberror HttpProtocolError {
 /// All reader related API of `HttpReader` should be called
 /// after a successful call to `read_request` or `read_response`,
 /// otherwise reading always result in EOF.
-impl @io.Reader for Reader with _direct_read(self, buf, offset~, max_len~) {
+impl @io.Reader for Reader with fn _direct_read(self, buf, offset~, max_len~) {
   match self.body {
     Empty => 0
     Fixed(remaining) => {
@@ -62,11 +64,13 @@ impl @io.Reader for Reader with _direct_read(self, buf, offset~, max_len~) {
       guard self.transport.read_until("\r\n") is Some(len_str) else {
         raise @io.ReaderClosed
       }
-      let next_chunk_len = @strconv.parse_int(len_str, base=16) catch {
+      let next_chunk_len = @string.parse_int(len_str, radix=16) catch {
         _ => raise BadRequest
       }
       guard next_chunk_len > 0 else {
-        guard self.transport.read_exactly(2) == "\r\n" else { raise BadRequest }
+        guard self.transport.read_exactly(2) == b"\r\n" else {
+          raise BadRequest
+        }
         self.body = Empty
         return 0
       }
@@ -74,7 +78,9 @@ impl @io.Reader for Reader with _direct_read(self, buf, offset~, max_len~) {
       let n = self.transport.read(buf, offset~, max_len~)
       let remaining = next_chunk_len - n
       if remaining == 0 {
-        guard self.transport.read_exactly(2) == "\r\n" else { raise BadRequest }
+        guard self.transport.read_exactly(2) == b"\r\n" else {
+          raise BadRequest
+        }
       }
       self.body = Chunked(remaining)
       n
@@ -84,7 +90,9 @@ impl @io.Reader for Reader with _direct_read(self, buf, offset~, max_len~) {
       let n = self.transport.read(buf, offset~, max_len~)
       let remaining = first_chunk_remaining - n
       if remaining == 0 {
-        guard self.transport.read_exactly(2) == "\r\n" else { raise BadRequest }
+        guard self.transport.read_exactly(2) == b"\r\n" else {
+          raise BadRequest
+        }
       }
       self.body = Chunked(remaining)
       n
@@ -94,7 +102,7 @@ impl @io.Reader for Reader with _direct_read(self, buf, offset~, max_len~) {
 }
 
 ///|
-impl @io.Reader for Reader with _get_internal_buffer(self) {
+impl @io.Reader for Reader with fn _get_internal_buffer(self) {
   if self.body is PassThrough {
     self.transport._get_internal_buffer()
   } else {
@@ -104,8 +112,8 @@ impl @io.Reader for Reader with _get_internal_buffer(self) {
 
 ///|
 async fn Reader::read_headers(self : Reader) -> Map[String, String] {
-  let headers = {}
-  for {
+  let headers = Map([])
+  while true {
     guard self.transport.read_until("\r\n") is Some(header_line) else {
       raise @io.ReaderClosed
     }
@@ -114,28 +122,28 @@ async fn Reader::read_headers(self : Reader) -> Map[String, String] {
       break
     }
     guard header_line.find(":") is Some(colon_index) else { raise BadRequest }
-    let key = header_line[:colon_index].to_lower().to_string()
+    let key = header_line[:colon_index].to_lower().to_owned()
     guard colon_index + 1 < header_line.length() else { raise BadRequest }
     let value_start = if header_line.code_unit_at(colon_index + 1) == ' ' {
       colon_index + 2
     } else {
       colon_index + 1
     }
-    let value = header_line[value_start:].to_string()
+    let value = header_line[value_start:].to_owned()
     match headers.get(key) {
       None => headers[key] = value
       Some(value0) => headers[key] = "\{value0},\{value}"
     }
     match key {
       "content-length" => {
-        guard not(self.body is Fixed(_)) else { raise BadRequest }
-        let len = @strconv.parse_int(value, base=10)
+        guard !(self.body is Fixed(_)) else { raise BadRequest }
+        let len = @string.parse_int(value, radix=10)
         if self.body is Empty && len > 0 {
           self.body = Fixed(len)
         }
       }
       "transfer-encoding" => {
-        guard not(self.body is Chunked(_)) else { raise BadRequest }
+        guard !(self.body is Chunked(_)) else { raise BadRequest }
         guard value.to_lower() is "chunked" else { raise NotImplemented }
         self.body = Chunked(0)
       }
@@ -157,7 +165,7 @@ async fn Reader::read_headers(self : Reader) -> Map[String, String] {
 /// HTTP header fields are case insensitive.
 /// In the result of `read_request`, all header fields will be in lower case.
 async fn Reader::read_request(self : Reader) -> Request {
-  guard self.body is Empty
+  guard! self.body is Empty
   guard self.transport.read_until("\r\n") is Some(request_line) else {
     raise @io.ReaderClosed
   }
@@ -176,13 +184,13 @@ async fn Reader::read_request(self : Reader) -> Request {
   }
   let request_line = request_line[meth_len + 1:]
   guard request_line.find(" ") is Some(path_len) else { raise BadRequest }
-  let path = request_line[:path_len].to_string()
+  let path = request_line[:path_len].to_owned()
   match request_line[path_len + 1:] {
     "HTTP/1.1" | "HTTP/1.0" => ()
-    protocol => raise HttpVersionNotSupported(protocol.to_string())
+    protocol => raise HttpVersionNotSupported(protocol.to_owned())
   }
   let headers = self.read_headers()
-  { meth, path, headers }
+  { meth, path, headers, }
 }
 
 ///|
@@ -197,23 +205,23 @@ async fn Reader::read_request(self : Reader) -> Request {
 /// HTTP header fields are case insensitive.
 /// In the result of `read_response`, all header fields will be in lower case.
 async fn Reader::read_response(self : Reader) -> Response {
-  guard self.body is Empty
+  guard! self.body is Empty
   guard self.transport.read_until("\r\n") is Some(response_line) else {
     raise @io.ReaderClosed
   }
   guard response_line.find(" ") is Some(protocol_len) else { raise BadRequest }
   match response_line[:protocol_len] {
     "HTTP/1.1" | "HTTP/1.0" => ()
-    protocol => raise HttpVersionNotSupported(protocol.to_string())
+    protocol => raise HttpVersionNotSupported(protocol.to_owned())
   }
   let response_line = response_line[protocol_len + 1:]
   guard response_line.find(" ") is Some(code_len) else { raise BadRequest }
-  let code = @strconv.parse_int(response_line[:code_len], base=10) catch {
+  let code = @string.parse_int(response_line[:code_len], radix=10) catch {
     _ => raise BadRequest
   }
-  let reason = response_line[code_len + 1:].to_string()
+  let reason = response_line[code_len + 1:].to_owned()
   let headers = self.read_headers()
-  { code, reason, headers }
+  { code, reason, headers, }
 }
 
 ///|
@@ -237,3 +245,6 @@ async fn Reader::enter_passthrough_mode(self : Reader) -> Unit {
   self.read_buf.get_repr().clear()
   self.body = PassThrough
 }
+
+///|
+extend Reader with @io.Reader::{_get_internal_buffer, _direct_read, drop}

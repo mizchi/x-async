@@ -14,8 +14,8 @@
 
 ///|
 pub fn IoHandle::from_existing_fd(fd : @fd_util.Fd) -> IoHandle {
-  guard curr_loop.val is Some(evloop)
-  guard evloop.fds.get(fd) is Some(io)
+  guard! curr_loop.val is Some(evloop)
+  guard! evloop.fds.get(fd) is Some(io)
   io
 }
 

@@ -14,31 +14,31 @@
 
 ///|
 async test "read_exactly" {
-  let buf = StringBuilder::new()
+  let buf = StringBuilder()
   fn log(msg) {
     buf..write_string(msg).write_char('\n')
   }
 
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     // server
     let server = @socket.TcpServer::new(@socket.Addr::parse("127.0.0.1:0"))
     let addr = server.addr()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer server.close()
       let (conn, _) = server.accept()
       defer conn.close()
-      let msg1 = conn.read_exactly(4) |> @encoding/utf8.decode
+      let msg1 = conn.read_exactly(4) |> @utf8.decode
       @async.sleep(10)
       log("first message: \{msg1}")
-      let msg2 = conn.read_exactly(4) |> @encoding/utf8.decode
+      let msg2 = conn.read_exactly(4) |> @utf8.decode
       @async.sleep(10)
       log("second message: \{msg2}")
-      let msg3 = conn.read_exactly(4) |> @encoding/utf8.decode
+      let msg3 = conn.read_exactly(4) |> @utf8.decode
       @async.sleep(10)
       log("third message: \{msg3}")
     })
     // client
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       let conn = @socket.Tcp::connect(addr)
       defer conn.close()
       conn.write("abcdef")
@@ -63,26 +63,26 @@ async test "read_exactly" {
 
 ///|
 async test "read_exactly failure" {
-  let buf = StringBuilder::new()
+  let buf = StringBuilder()
   fn log(msg) {
     buf..write_string(msg).write_char('\n')
   }
 
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     // server
     let server = @socket.TcpServer::new(@socket.Addr::parse("127.0.0.1:0"))
     let addr = server.addr()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer server.close()
       let (conn, _) = server.accept()
       defer conn.close()
-      let msg1 = conn.read_exactly(4) |> @encoding/utf8.decode
+      let msg1 = conn.read_exactly(4) |> @utf8.decode
       @async.sleep(10)
       log("first message: \{msg1}")
-      let msg2 = conn.read_exactly(4) |> @encoding/utf8.decode
+      let msg2 = conn.read_exactly(4) |> @utf8.decode
       @async.sleep(10)
       log("second message: \{msg2}")
-      let msg3 = conn.read_exactly(4) |> @encoding/utf8.decode
+      let msg3 = conn.read_exactly(4) |> @utf8.decode
       @async.sleep(10)
       log("third message: \{msg3}")
       // let the client close first to avoid socket entering `TIME_WAIT` state,
@@ -90,7 +90,7 @@ async test "read_exactly failure" {
       @async.sleep(20)
     })
     // client
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       let conn = @socket.Tcp::connect(addr)
       defer conn.close()
       conn.write("abcdef")

@@ -14,9 +14,9 @@
 
 ///|
 async test "spawn basic" {
-  let buf = StringBuilder::new()
+  let buf = StringBuilder()
   @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+    root.spawn_bg(() => {
       @async.sleep(100)
       buf.write_string("task 1, tick 1\n")
       @async.sleep(200)
@@ -24,7 +24,7 @@ async test "spawn basic" {
       @async.sleep(200)
       buf.write_string("task 1, tick 3\n")
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(() => {
       @async.sleep(200)
       buf.write_string("task 2, tick 1\n")
       @async.sleep(200)
@@ -49,34 +49,52 @@ async test "spawn basic" {
 
 ///|
 async test "spawn error1" {
-  let buf = StringBuilder::new()
-  let result = try? @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
-      @async.sleep(1000)
-      buf.write_string("task 1 finished\n")
-    })
-    root.spawn_bg(fn() {
-      @async.sleep(200)
-      raise Err
-    })
-  })
-  buf.write_string(result.to_string())
-  inspect(buf.to_string(), content="Err(Err)")
+  let buf = StringBuilder()
+  let result = Ok(
+    @async.with_task_group(fn(root) {
+      root.spawn_bg(() => {
+        @async.sleep(1000)
+        buf.write_string("task 1 finished\n")
+      })
+      root.spawn_bg(() => {
+        @async.sleep(200)
+        raise Err
+      })
+    }),
+  ) catch {
+    error => Err(error)
+  }
+  buf.write_string(@debug.to_string(result))
+  inspect(
+    buf.to_string(),
+    content=(
+      #|Err(<moonbitlang/async_blackbox_test.Err.Err: ...>)
+    ),
+  )
 }
 
 ///|
 async test "spawn error2" {
-  let buf = StringBuilder::new()
-  let result = try? @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
-      @async.sleep(200)
-      raise Err
-    })
-    root.spawn_bg(fn() {
-      @async.sleep(1000)
-      buf.write_string("task 1 finished\n")
-    })
-  })
-  buf.write_string(result.to_string())
-  inspect(buf.to_string(), content="Err(Err)")
+  let buf = StringBuilder()
+  let result = Ok(
+    @async.with_task_group(fn(root) {
+      root.spawn_bg(async fn() {
+        @async.sleep(200)
+        raise Err
+      })
+      root.spawn_bg(async fn() {
+        @async.sleep(1000)
+        buf.write_string("task 1 finished\n")
+      })
+    }),
+  ) catch {
+    error => Err(error)
+  }
+  buf.write_string(@debug.to_string(result))
+  inspect(
+    buf.to_string(),
+    content=(
+      #|Err(<moonbitlang/async_blackbox_test.Err.Err: ...>)
+    ),
+  )
 }

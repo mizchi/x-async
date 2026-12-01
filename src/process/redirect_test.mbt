@@ -15,9 +15,9 @@
 
 ///|
 async test "merge multiple" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     let (r, w) = @pipe.pipe()
-    root.spawn_bg(no_wait=true, fn() {
+    root.spawn_bg(no_wait=true, async fn() {
       defer r.close()
       inspect(
         r.read_all().text(),
@@ -30,13 +30,13 @@ async test "merge multiple" {
     })
     defer w.close()
     @async.with_task_group(fn(group) {
-      group.spawn_bg(fn() {
+      group.spawn_bg(async fn() {
         @process.run(shell, ["-c", "echo abcd"], stdout=w, extra_env={
           "LANG": "en_US.UTF-8",
         })
         |> ignore
       })
-      group.spawn_bg(fn() {
+      group.spawn_bg(async fn() {
         @process.run(shell, ["-c", "sleep 1; echo efgh"], stdout=w, extra_env={
           "LANG": "en_US.UTF-8",
         })
@@ -49,7 +49,7 @@ async test "merge multiple" {
 ///|
 async test "redirect to file" {
   let cat = cat.wait()
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let input_file = "_build/process_redirect_test_in.txt"
     let output_file = "_build/process_redirect_test_out.txt"
     root.add_defer(() => @fs.remove(input_file))
@@ -67,16 +67,18 @@ async test "redirect to file" {
 
 ///|
 async test "merge stdout and stderr" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = @process.read_from_process()
     defer r.close()
-    root.spawn_bg(() => @process.run(
+    root.spawn_bg(() => {
+      @process.run(
         shell,
         ["-c", "\{write_stdout} abcd; \{write_stderr} efgh"],
         stdout=w,
         stderr=w,
       )
-      |> ignore)
+      |> ignore
+    })
     inspect(r.read_all().text(), content="abcdefgh")
   })
 }

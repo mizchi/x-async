@@ -1,0 +1,40 @@
+import {
+  "moonbitlang/async/io",
+  "moonbitlang/async/semaphore",
+  "moonbitlang/async/internal/bytes_util",
+  "moonbitlang/async/internal/c_buffer",
+  "moonbitlang/async/internal/io_buffer",
+  "moonbitlang/async/internal/os_string",
+  "moonbitlang/async/os_error",
+}
+
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/pipe",
+  "moonbitlang/async/socket",
+} for "test"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/cmp",
+  "moonbitlang/core/encoding/utf8",
+}
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/debug",
+} for "test"
+
+options(
+  targets: {
+    "transport.mbt": [ "native" ],
+    "openssl.mbt": [ "native" ],
+    "schannel.mbt": [ "native" ],
+    "openssl_loader.mbt": [ "native" ],
+    "tls.mbt": [ "native" ],
+    "crypto_util.mbt": [ "native" ],
+    "tls_test.mbt": [ "native" ],
+    "shutdown_test.mbt": [ "native" ],
+  },
+  "native-stub": [ "openssl.c", "schannel.c" ],
+)

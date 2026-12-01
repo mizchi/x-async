@@ -33,7 +33,7 @@ fn StringBuilder::write_arg_with_windows_escape(
     if char is (' ' | '\t' | '"') {
       break true
     }
-  } else {
+  } nobreak {
     false
   }
   if !need_quote {
@@ -43,7 +43,7 @@ fn StringBuilder::write_arg_with_windows_escape(
   let mut segment_start = 0
   let mut index = 0
   let mut trailing_backslash = 0
-  fn flush(skip : Int) raise {
+  fn flush(skip : Int32) raise {
     if index > segment_start {
       builder.write_stringview(arg[segment_start:index - trailing_backslash])
       if trailing_backslash > 0 {
@@ -81,12 +81,12 @@ async fn spawn(
   stderr~ : &ProcessOutput?,
   cwd~ : String?,
   context~ : String,
-) -> Int {
+) -> Int32 {
   let cmd = match cmd {
     [.., .. ".exe"] => cmd
     _ => cmd + ".exe"
   }
-  let command_line = StringBuilder::new()
+  let command_line = StringBuilder()
   command_line.write_arg_with_windows_escape(cmd)
   for arg in args {
     command_line..write_char(' ')..write_arg_with_windows_escape(arg)
@@ -123,7 +123,7 @@ async fn spawn(
     (true, true) => None
     (false, true) => Some(@os_string.encode("\u{0}"))
     (_, false) => {
-      let env = StringBuilder::new()
+      let env = StringBuilder()
       for key, value in extra_env {
         env
         ..write_string(key)

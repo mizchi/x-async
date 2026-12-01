@@ -24,7 +24,7 @@ struct OsString(String)
 ///|
 #cfg(not(platform="windows"))
 pub fn encode(str : StringView) -> OsString {
-  @encoding/utf8.encode(str)
+  @utf8.encode(str)
 }
 
 ///|
@@ -34,19 +34,19 @@ pub fn encode(str : StringView) -> OsString {
 }
 
 ///|
-pub impl Show for OsString with output(self, logger) {
-  self.to_string().output(logger)
+pub impl Show for OsString with fn output(self, logger) {
+  Show::output(Show::to_string(self), logger)
 }
 
 ///|
 #cfg(not(platform="windows"))
-pub impl Show for OsString with to_string(self) {
-  @encoding/utf8.decode_lossy(self.0)
+pub impl Show for OsString with fn to_string(self) {
+  @utf8.decode_lossy(self.0)
 }
 
 ///|
 #cfg(platform="windows")
-pub impl Show for OsString with to_string(self) {
+pub impl Show for OsString with fn to_string(self) {
   self.0
 }
 
@@ -56,7 +56,7 @@ pub fn decode(os_str : @c_buffer.Buffer) -> String {
   let len = os_str.strlen()
   let data = FixedArray::make(len, b'\x00')
   os_str.blit_to_bytes(dst=data, offset=0, len~)
-  @encoding/utf8.decode_lossy(data.unsafe_reinterpret_as_bytes())
+  @utf8.decode_lossy(data.unsafe_reinterpret_as_bytes())
 }
 
 ///|

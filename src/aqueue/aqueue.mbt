@@ -43,9 +43,9 @@ priv struct Writer[X] {
 ///   will be silently discarded.
 pub(all) enum Kind {
   Unbounded
-  Blocking(Int)
-  DiscardOldest(Int)
-  DiscardLatest(Int)
+  Blocking(Int32)
+  DiscardOldest(Int32)
+  DiscardLatest(Int32)
 }
 
 ///|
@@ -67,7 +67,7 @@ struct Queue[X] {
 /// see the type `@aqueue.Kind` for more details.
 #as_free_fn
 #callsite(migration(kind, fill=true, msg="specify the kind of queue explicitly via `kind=...`"))
-pub fn[X] Queue::new(kind? : Kind = Unbounded) -> Queue[X] {
+pub fn[X] Queue::new(kind~ : Kind = Unbounded) -> Queue[X] {
   match kind {
     Unbounded => ()
     Blocking(n) | DiscardOldest(n) | DiscardLatest(n) =>
@@ -77,9 +77,9 @@ pub fn[X] Queue::new(kind? : Kind = Unbounded) -> Queue[X] {
   }
   {
     kind,
-    writers: @deque.new(),
-    readers: @deque.new(),
-    buffer: @deque.new(),
+    writers: Deque([]),
+    readers: Deque([]),
+    buffer: Deque([]),
     closed: None,
   }
 }
@@ -163,32 +163,26 @@ pub fn[X] Queue::try_put(self : Queue[X], data : X) -> Bool raise {
   if self.closed is Some(err) {
     raise err
   }
-  loop self.readers.pop_front() {
-    None =>
-      match self.kind {
-        Unbounded => {
-          self.buffer.push_back(data)
-          true
-        }
-        Blocking(n) | DiscardOldest(n) | DiscardLatest(n) =>
-          if self.buffer.length() < n {
-            self.buffer.push_back(data)
-            true
-          } else {
-            false
-          }
-      }
-    Some({ coro: None, .. }) => continue self.readers.pop_front()
-    Some({ coro: Some(coro), .. } as reader) => {
-      // after waking the reader, it may not start execution immediately.
-      // And a lot of things could happen in the middle.
-      // So instead of using `self.buffer`,
-      // we pass `data` to the woker reader in a point-to-point manner
-      // to avoid some edge cases.
+  while self.readers.pop_front() is Some(reader) {
+    if reader.coro is Some(coro) {
+      // Deliver directly: a woken reader may not run until after other tasks.
       reader.value = Some(data)
       coro.wake()
+      return true
+    }
+  }
+  match self.kind {
+    Unbounded => {
+      self.buffer.push_back(data)
       true
     }
+    Blocking(n) | DiscardOldest(n) | DiscardLatest(n) =>
+      if self.buffer.length() < n {
+        self.buffer.push_back(data)
+        true
+      } else {
+        false
+      }
   }
 }
 
@@ -249,13 +243,12 @@ pub async fn[X] Queue::get(self : Queue[X]) -> X {
 pub fn[X] Queue::try_get(self : Queue[X]) -> X? raise {
   let result = self.buffer.pop_front()
   if result is Some(_) {
-    loop self.writers.pop_front() {
-      None => ()
-      Some({ coro: None, .. }) => continue self.writers.pop_front()
-      Some({ coro: Some(coro), value } as writer) => {
-        self.buffer.push_back(value)
+    while self.writers.pop_front() is Some(writer) {
+      if writer.coro is Some(coro) {
+        self.buffer.push_back(writer.value)
         coro.wake()
         writer.coro = None
+        break
       }
     }
   } else if self.closed is Some(err) {
@@ -265,7 +258,9 @@ pub fn[X] Queue::try_get(self : Queue[X]) -> X? raise {
 }
 
 ///|
-pub suberror QueueAlreadyClosed derive(Show, ToJson)
+#warnings("-deprecated_syntax")
+#derive(Show, ToJson)
+pub suberror QueueAlreadyClosed
 
 ///|
 /// Close an async queue. After the queue is closed:
@@ -284,8 +279,8 @@ pub suberror QueueAlreadyClosed derive(Show, ToJson)
 /// But this error can be customized via the `error` parameter.
 pub fn[X] Queue::close(
   self : Queue[X],
-  error? : Error = QueueAlreadyClosed,
-  clear? : Bool = false,
+  error~ : Error = QueueAlreadyClosed,
+  clear~ : Bool = false,
 ) -> Unit {
   self.closed = Some(error)
   for writer in self.writers {

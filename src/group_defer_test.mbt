@@ -14,24 +14,24 @@
 
 ///|
 async test "group defer basic" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(fn(root) {
     root.add_defer(() => log.write_string("first group defer\n"))
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer log.write_string("defer for first task\n")
       @async.sleep(200)
       root.add_defer(() => log.write_string("third group defer\n"))
       @async.sleep(200)
       log.write_string("first task finished\n")
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer log.write_string("defer for second task\n")
       @async.sleep(100)
       root.add_defer(() => log.write_string("second group defer\n"))
       @async.sleep(200)
       log.write_string("second task finished\n")
     })
-    root.spawn_bg(no_wait=true, fn() {
+    root.spawn_bg(no_wait=true, async fn() {
       defer log.write_string("defer for cancelled task\n")
       @async.sleep(1000)
     })
@@ -54,30 +54,36 @@ async test "group defer basic" {
 
 ///|
 async test "group defer error" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.add_defer(() => log.write_string("first group defer\n"))
-      root.spawn_bg(fn() {
-        defer log.write_string("defer for first task\n")
-        @async.sleep(200)
-        root.add_defer(() => log.write_string("third group defer\n"))
-        @async.sleep(200)
-        log.write_string("first task finished\n")
-      })
-      root.spawn_bg(fn() {
-        defer log.write_string("defer for second task\n")
-        @async.sleep(100)
-        root.add_defer(() => log.write_string("second group defer\n"))
-        @async.sleep(200)
-        log.write_string("second task raise error\n")
-        raise Err
-      })
-      root.spawn_bg(no_wait=true, fn() {
-        defer log.write_string("defer for cancelled task\n")
-        @async.sleep(1000)
-      })
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(fn(root) {
+          root.add_defer(() => log.write_string("first group defer\n"))
+          root.spawn_bg(async fn() {
+            defer log.write_string("defer for first task\n")
+            @async.sleep(200)
+            root.add_defer(() => log.write_string("third group defer\n"))
+            @async.sleep(200)
+            log.write_string("first task finished\n")
+          })
+          root.spawn_bg(async fn() {
+            defer log.write_string("defer for second task\n")
+            @async.sleep(100)
+            root.add_defer(() => log.write_string("second group defer\n"))
+            @async.sleep(200)
+            log.write_string("second task raise error\n")
+            raise Err
+          })
+          root.spawn_bg(no_wait=true, async fn() {
+            defer log.write_string("defer for cancelled task\n")
+            @async.sleep(1000)
+          })
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
@@ -89,30 +95,31 @@ async test "group defer error" {
       #|third group defer
       #|second group defer
       #|first group defer
-      #|Err(Err)
+      #|Err(<moonbitlang/async_blackbox_test.Err.Err: ...>)
     ),
   )
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "group defer cancelled" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    root.spawn_bg(async fn() {
       for _ in 0..<4 {
         @async.sleep(200)
         log.write_string("tick\n")
       }
     })
-    @async.with_timeout_opt(500, fn() {
-      @async.with_task_group(fn(group) {
-        group.add_defer(fn() {
-          @async.protect_from_cancel(fn() {
+    @async.with_timeout_opt(500, async fn() {
+      @async.with_task_group(async fn(group) {
+        group.add_defer(async fn() {
+          @async.protect_from_cancel(async fn() {
             @async.sleep(200)
             log.write_string("protected async defer completed\n")
           })
         })
-        group.add_defer(fn() {
+        group.add_defer(async fn() {
           try @async.sleep(200) catch {
             err => {
               log.write_string("normal async defer cancelled with \{err}\n")

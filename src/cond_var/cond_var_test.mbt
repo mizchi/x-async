@@ -14,22 +14,26 @@
 
 ///|
 async test "cond var cancellation" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let cond = @cond_var.Cond::new()
     root.spawn_bg(() => {
       @async.sleep(500)
       cond.signal()
     })
-    inspect(
-      try? @async.with_timeout(250, () => cond.wait()),
-      content="Err(TimeoutError)",
+    @debug.debug_inspect(
+      Ok(@async.with_timeout(250, () => cond.wait())) catch {
+        error => Err(error)
+      },
+      content=(
+        #|Err(<moonbitlang/async.TimeoutError.TimeoutError: ...>)
+      ),
     )
   })
 }
 
 ///|
 async test "cond var cancellation no_swallow" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(root => {
     let cond = @cond_var.Cond::new()
     let wait_task = root.spawn(allow_failure=true, () => {
@@ -56,12 +60,14 @@ async test "cond var cancellation no_swallow" {
 
 ///|
 async test "cond var fairness" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(root => {
     let cond = @cond_var.Cond::new()
-    root.spawn_bg(() => for _ in 0..<3 {
-      cond.wait()
-      log.write_string("task 1 received signal\n")
+    root.spawn_bg(() => {
+      for _ in 0..<3 {
+        cond.wait()
+        log.write_string("task 1 received signal\n")
+      }
     })
     root.spawn_bg(() => {
       @async.sleep(100)
@@ -92,7 +98,7 @@ async test "cond var fairness" {
 
 ///|
 async test "cond var broadcast" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(root => {
     let cond = @cond_var.Cond::new()
     for i in 0..<3 {
@@ -117,7 +123,7 @@ async test "cond var broadcast" {
 
 ///|
 async test "cond var broadcast cancellation" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(root => {
     let cond = @cond_var.Cond::new()
     for i in 0..<3 {

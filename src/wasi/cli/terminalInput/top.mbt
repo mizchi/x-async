@@ -2,7 +2,9 @@
 
 ///|
 /// The input side of a terminal.
-pub(all) struct TerminalInput(Int) derive(Show, Eq)
+#warnings("-deprecated_syntax")
+#derive(Show, Eq)
+pub(all) struct TerminalInput(Int32)
 
 ///|
 /// Drops a resource handle.

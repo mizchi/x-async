@@ -77,10 +77,10 @@ pub(all) enum SyncMode {
 pub async fn open(
   filename : StringView,
   mode~ : Mode,
-  sync? : SyncMode = NoSync,
-  append? : Bool = false,
-  create? : Int,
-  truncate? : Bool = false,
+  sync~ : SyncMode = NoSync,
+  append~ : Bool = false,
+  create? : Int32,
+  truncate~ : Bool = false,
 ) -> File {
   let access = match mode {
     ReadOnly => 0
@@ -106,7 +106,7 @@ pub async fn open(
     mode=user_mode,
     context="@fs.open()",
   )
-  { io, read_buf: @io.ReaderBuffer::new() }
+  { io, read_buf: @io.ReaderBuffer::new(), }
 }
 
 ///|
@@ -122,8 +122,8 @@ pub async fn open(
 ///   see `SyncMode` for more details. The default is `NoSync`
 pub async fn create(
   filename : StringView,
-  permission~ : Int,
-  sync? : SyncMode = NoSync,
+  permission~ : Int32,
+  sync~ : SyncMode = NoSync,
 ) -> File {
   open(filename, mode=WriteOnly, sync~, create=permission, truncate=true)
 }
@@ -138,12 +138,12 @@ pub async fn create(
 ///
 /// - EOF is reached before reading all requested data
 /// - the file is a named pipe, and not enough data is available
-pub impl @io.Reader for File with _direct_read(self, buf, offset~, max_len~) {
+pub impl @io.Reader for File with fn _direct_read(self, buf, offset~, max_len~) {
   self.io.read(buf, offset~, len=max_len, context="@fs.File::read()")
 }
 
 ///|
-pub impl @io.Reader for File with _get_internal_buffer(self) {
+pub impl @io.Reader for File with fn _get_internal_buffer(self) {
   self.read_buf
 }
 
@@ -163,16 +163,16 @@ pub async fn File::read_at(
   self : File,
   buf : FixedArray[Byte],
   position~ : Int64,
-  offset? : Int = 0,
-  len? : Int = buf.length() - offset,
-) -> Int {
+  offset~ : Int32 = 0,
+  len~ : Int32 = buf.length() - offset,
+) -> Int32 {
   self.io.read_at(buf, offset~, len~, position~, context="@fs.File::read_at()")
 }
 
 ///|
 pub async fn File::read_exactly_at(
   self : File,
-  len : Int,
+  len : Int32,
   position~ : Int64,
 ) -> Bytes {
   let buf = FixedArray::make(len, b'\x00')
@@ -190,7 +190,7 @@ pub async fn File::read_exactly_at(
 }
 
 ///|
-pub impl @io.Writer for File with write_once(self, buf, offset~, len~) {
+pub impl @io.Writer for File with fn write_once(self, buf, offset~, len~) {
   self.io.write(buf, offset~, len~, context="@fs.File::write()")
 }
 
@@ -224,7 +224,7 @@ pub async fn File::write_at(
 /// If `only_data` is `true` (`false` by default),
 /// some metadata such as timestamp may not be flushed.
 /// Buf file content and important metadata such as file size are always flushed.
-pub async fn File::sync(self : File, only_data? : Bool = false) -> Unit {
+pub async fn File::sync(self : File, only_data~ : Bool = false) -> Unit {
   self.io.fsync(only_data~, context="@fs.File::sync()")
 }
 
@@ -284,7 +284,7 @@ pub fn File::kind(self : File) -> FileKind {
 /// Get the last access time of a file.
 /// The return value is a pair `(s, ns)`,
 /// representing the time of `s` seconds + `ns` nanoseconds.
-pub async fn File::atime(self : File) -> (Int64, Int) {
+pub async fn File::atime(self : File) -> (Int64, Int32) {
   @event_loop.file_time(self.io.fd(), context="@fs.File::atime()").atime()
 }
 
@@ -292,7 +292,7 @@ pub async fn File::atime(self : File) -> (Int64, Int) {
 /// Get the last modification time of a file.
 /// The return value is a pair `(s, ns)`,
 /// representing the time of `s` seconds + `ns` nanoseconds.
-pub async fn File::mtime(self : File) -> (Int64, Int) {
+pub async fn File::mtime(self : File) -> (Int64, Int32) {
   @event_loop.file_time(self.io.fd(), context="@fs.File::mtime()").mtime()
 }
 
@@ -300,7 +300,7 @@ pub async fn File::mtime(self : File) -> (Int64, Int) {
 /// Get the last status change time of a file.
 /// The return value is a pair `(s, ns)`,
 /// representing the time of `s` seconds + `ns` nanoseconds.
-pub async fn File::ctime(self : File) -> (Int64, Int) {
+pub async fn File::ctime(self : File) -> (Int64, Int32) {
   @event_loop.file_time(self.io.fd(), context="@fs.File::ctime()").ctime()
 }
 
@@ -310,7 +310,7 @@ pub async fn File::ctime(self : File) -> (Int64, Int) {
 /// `read_file` will block until timestamp change is written to the file system.
 pub async fn read_file(
   path : StringView,
-  sync_timestamp? : Bool = false,
+  sync_timestamp~ : Bool = false,
 ) -> &@io.Data {
   let file = open(path, mode=ReadOnly)
   defer file.close()
@@ -343,10 +343,10 @@ pub async fn read_text_file(
 pub async fn write_file(
   path : StringView,
   content : &@io.Data,
-  sync? : SyncMode = Data,
-  append? : Bool = false,
-  create? : Int,
-  truncate? : Bool = true,
+  sync~ : SyncMode = Data,
+  append~ : Bool = false,
+  create? : Int32,
+  truncate~ : Bool = true,
 ) -> Unit {
   let file = open(path, mode=WriteOnly, sync~, append~, create?, truncate~)
   defer file.close()
@@ -362,12 +362,27 @@ pub async fn write_text_file(
   path : StringView,
   content : String,
   encoding~ : @io.Encoding,
-  sync? : SyncMode = Data,
-  append? : Bool = false,
-  create? : Int,
-  truncate? : Bool = true,
+  sync~ : SyncMode = Data,
+  append~ : Bool = false,
+  create? : Int32,
+  truncate~ : Bool = true,
 ) -> Unit {
   let file = open(path, mode=WriteOnly, sync~, append~, create?, truncate~)
   defer file.close()
   file.write_string(content, encoding~)
 }
+
+///|
+pub extend File with @io.Reader::{
+  _direct_read,
+  read,
+  drop,
+  read_all,
+  read_some,
+  read_until,
+  read_exactly,
+}
+
+///|
+#warnings("-deprecated")
+pub extend File with @io.Writer::{write, write_once, write_reader, write_string}

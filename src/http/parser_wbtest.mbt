@@ -33,21 +33,20 @@ fn log_response(req : Response, logger : &Logger) -> Unit {
 
 ///|
 async test "read_request basic" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
-      w
-      ..write("GET / HTTP/1.1\r\n")
-      ..write("Host: x.y.org\r\n")
-      ..write("User-Agent: MoonBit\r\n\r\n")
+      w.write("GET / HTTP/1.1\r\n")
+      w.write("Host: x.y.org\r\n")
+      w.write("User-Agent: MoonBit\r\n\r\n")
     })
     defer r.close()
     let input = Reader::new(r)
     let request = input.read_request()
     log_request(request, log)
-    log.write_string(input.read_all().text())
+    log.write_string(@io.Reader::read_all(input).text())
   })
   inspect(
     log.to_string(),
@@ -62,23 +61,22 @@ async test "read_request basic" {
 
 ///|
 async test "read_request fixed body" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
-      w
-      ..write("GET / HTTP/1.1\r\n")
-      ..write("Host: x.y.org\r\n")
-      ..write("User-Agent: MoonBit\r\n")
-      ..write("Content-Length: 7\r\n\r\n")
-      ..write("message")
+      w.write("GET / HTTP/1.1\r\n")
+      w.write("Host: x.y.org\r\n")
+      w.write("User-Agent: MoonBit\r\n")
+      w.write("Content-Length: 7\r\n\r\n")
+      w.write("message")
     })
     defer r.close()
     let input = Reader::new(r)
     let request = input.read_request()
     log_request(request, log)
-    log.write_string(input.read_all().text())
+    log.write_string(@io.Reader::read_all(input).text())
   })
   inspect(
     log.to_string(),
@@ -94,27 +92,26 @@ async test "read_request fixed body" {
 
 ///|
 async test "read_request chunked" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
-      w
-      ..write("GET / HTTP/1.1\r\n")
-      ..write("Host: x.y.org\r\n")
-      ..write("User-Agent: MoonBit\r\n")
-      ..write("Transfer-Encoding: chunked\r\n\r\n")
-      ..write("4\r\n")
-      ..write("abcd\r\n")
-      ..write("10\r\n")
-      ..write("abcdefghijklmnop\r\n")
-      ..write("0\r\n\r\n")
+      w.write("GET / HTTP/1.1\r\n")
+      w.write("Host: x.y.org\r\n")
+      w.write("User-Agent: MoonBit\r\n")
+      w.write("Transfer-Encoding: chunked\r\n\r\n")
+      w.write("4\r\n")
+      w.write("abcd\r\n")
+      w.write("10\r\n")
+      w.write("abcdefghijklmnop\r\n")
+      w.write("0\r\n\r\n")
     })
     defer r.close()
     let input = Reader::new(r)
     let request = input.read_request()
     log_request(request, log)
-    log.write_string(input.read_all().text())
+    log.write_string(@io.Reader::read_all(input).text())
   })
   inspect(
     log.to_string(),
@@ -130,16 +127,15 @@ async test "read_request chunked" {
 
 ///|
 async test "read_request stream" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
-      w
-      ..write("GET / HTTP/1.1\r\n")
-      ..write("Host: x.y.org\r\n")
-      ..write("User-Agent: MoonBit\r\n")
-      ..write("Transfer-Encoding: chunked\r\n\r\n")
+      w.write("GET / HTTP/1.1\r\n")
+      w.write("Host: x.y.org\r\n")
+      w.write("User-Agent: MoonBit\r\n")
+      w.write("Transfer-Encoding: chunked\r\n\r\n")
       @async.sleep(50)
       log.write_string("writing data...\n")
       w.write("4\r\nabcd\r\n")
@@ -155,8 +151,8 @@ async test "read_request stream" {
     let input = Reader::new(r)
     let request = input.read_request()
     log_request(request, log)
-    while input.read_some() is Some(data) {
-      let data = @encoding/utf8.decode(data)
+    while @io.Reader::read_some(input) is Some(data) {
+      let data = @utf8.decode(data)
       log.write_string("received \{data} from body\n")
     }
   })
@@ -180,16 +176,15 @@ async test "read_request stream" {
 
 ///|
 async test "multiple request" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
-      w
-      ..write("GET / HTTP/1.1\r\n")
-      ..write("Host: x.y.org\r\n")
-      ..write("User-Agent: MoonBit\r\n")
-      ..write("Transfer-Encoding: chunked\r\n\r\n")
+      w.write("GET / HTTP/1.1\r\n")
+      w.write("Host: x.y.org\r\n")
+      w.write("User-Agent: MoonBit\r\n")
+      w.write("Transfer-Encoding: chunked\r\n\r\n")
       @async.sleep(50)
       log.write_string("writing data...\n")
       w.write("4\r\nabcd\r\n")
@@ -201,23 +196,21 @@ async test "multiple request" {
       w.write("4\r\nijkl\r\n")
       w.write("0\r\n\r\n")
       @async.sleep(50)
-      w
-      ..write("GET / HTTP/1.1\r\n")
-      ..write("Host: z.w.org\r\n")
-      ..write("User-Agent: MoonBit\r\n")
-      ..write("Content-Length: 8\r\n\r\n")
-      ..write("message2")
+      w.write("GET / HTTP/1.1\r\n")
+      w.write("Host: z.w.org\r\n")
+      w.write("User-Agent: MoonBit\r\n")
+      w.write("Content-Length: 8\r\n\r\n")
+      w.write("message2")
     })
     defer r.close()
     let input = Reader::new(r)
     let request = input.read_request()
     log_request(request, log)
-    log
-    ..write_string(input.read_all().text())
-    ..write_string("\n\n=========\n\n")
+    log.write_string(@io.Reader::read_all(input).text())
+    log.write_string("\n\n=========\n\n")
     let request = input.read_request()
     log_request(request, log)
-    log.write_string(input.read_all().text())
+    log.write_string(@io.Reader::read_all(input).text())
   })
   inspect(
     log.to_string(),
@@ -244,21 +237,20 @@ async test "multiple request" {
 
 ///|
 async test "read_response basic" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
-      w
-      ..write("HTTP/1.1 200 OK\r\n")
-      ..write("Content-Length: 7\r\n\r\n")
-      ..write("message")
+      w.write("HTTP/1.1 200 OK\r\n")
+      w.write("Content-Length: 7\r\n\r\n")
+      w.write("message")
     })
     defer r.close()
     let input = Reader::new(r)
     let response = input.read_response()
     log_response(response, log)
-    log.write_string(input.read_all().text())
+    log.write_string(@io.Reader::read_all(input).text())
   })
   inspect(
     log.to_string(),

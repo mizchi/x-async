@@ -14,15 +14,15 @@
 
 ///|
 async test "aqueue basic" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(fn(root) {
     let queue = @aqueue.Queue::new(kind=Unbounded)
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       for _ in 0..<6 {
         log.write_string("get => \{queue.get()}\n")
       }
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       for x in 0..<6 {
         @async.sleep(70)
         queue.put(x)
@@ -52,15 +52,15 @@ async test "aqueue basic" {
 
 ///|
 async test "aqueue multi-reader" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let queue = @aqueue.Queue::new(kind=Unbounded)
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @async.sleep(70)
       let x = queue.get()
       log.write_string("task 1: get => \{x}\n")
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       let x = queue.get()
       log.write_string("task 2: get => \{x}\n")
     })
@@ -79,19 +79,20 @@ async test "aqueue multi-reader" {
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "aqueue cancellation" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let queue = @aqueue.Queue::new(kind=Unbounded)
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       for x in 0..<4 {
         @async.sleep(300)
         log.write_string("put(\{x})\n")
         queue.put(x)
       }
     })
-    @async.with_timeout(750, fn() {
-      for {
+    @async.with_timeout(750, async fn() {
+      while true {
         let x = queue.get() catch {
           err => {
             log.write_string("`queue.get()` cancelled with \{err}\n")
@@ -123,17 +124,17 @@ async test "aqueue cancellation" {
 ///|
 async test "aqueue cancellation no_swallow" {
   // `get` should not swallow the value
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(group) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(group) {
     let q = @aqueue.Queue::new(kind=Unbounded)
-    let get_task = group.spawn(allow_failure=true, fn() {
+    let get_task = group.spawn(allow_failure=true, async fn() {
       log.write_string("get() => \{q.get()}\n")
     })
     @async.sleep(100)
     q.put(42)
     get_task.cancel()
     @async.sleep(100)
-    inspect(q.try_get(), content="None")
+    assert_eq(q.try_get(), None)
   })
   inspect(
     log.to_string(),
@@ -146,16 +147,16 @@ async test "aqueue cancellation no_swallow" {
 
 ///|
 async test "aqueue fairness" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let queue = @aqueue.Queue::new(kind=Unbounded)
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       for _ in 0..<2 {
         let x = queue.get()
         log.write_string("task 1: get => \{x}\n")
       }
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       for _ in 0..<2 {
         let x = queue.get()
         log.write_string("task 2: get => \{x}\n")
@@ -182,11 +183,11 @@ async test "aqueue fairness" {
 
 ///|
 async test "aqueue fairness2" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let queue = @aqueue.Queue::new(kind=Unbounded)
     queue.put(1)
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       for _ in 0..<2 {
         let x = queue.get()
         log.write_string("task 1: get => \{x}\n")
@@ -194,7 +195,7 @@ async test "aqueue fairness2" {
         queue.put(x + 1)
       }
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @async.sleep(100)
       for _ in 0..<2 {
         let x = queue.get()
@@ -219,13 +220,13 @@ async test "aqueue fairness2" {
 ///|
 test "try_get" {
   let q = @aqueue.Queue::new(kind=Unbounded)
-  inspect(q.try_get(), content="None")
+  assert_eq(q.try_get(), None)
   assert_true(q.try_put(42))
-  inspect(q.try_get(), content="Some(42)")
-  inspect(q.try_get(), content="None")
+  assert_eq(q.try_get(), Some(42))
+  assert_eq(q.try_get(), None)
   assert_true(q.try_put(1))
   assert_true(q.try_put(2))
-  inspect(q.try_get(), content="Some(1)")
-  inspect(q.try_get(), content="Some(2)")
-  inspect(q.try_get(), content="None")
+  assert_eq(q.try_get(), Some(1))
+  assert_eq(q.try_get(), Some(2))
+  assert_eq(q.try_get(), None)
 }

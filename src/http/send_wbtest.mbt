@@ -14,17 +14,16 @@
 
 ///|
 async test "send_request basic" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
       let sender = Sender::new(w)
-      sender
-      ..send_request(Get, "/", extra_headers={
+      sender.send_request(Get, "/", extra_headers={
         "Host": "x.y.org",
         "User-Agent": "MoonBit",
       })
-      ..end_body()
+      sender.end_body()
     })
     defer r.close()
     inspect(
@@ -43,20 +42,19 @@ async test "send_request basic" {
 
 ///|
 async test "send_request stream" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
       let sender = Sender::new(w)
       let file = @fs.open("LICENSE", mode=ReadOnly)
       defer file.close()
-      sender
-      ..send_request(Get, "/", extra_headers={
+      sender.send_request(Get, "/", extra_headers={
         "Host": "x.y.org",
         "User-Agent": "MoonBit",
       })
-      ..write_reader(file)
-      ..end_body()
+      sender.write_reader(file)
+      sender.end_body()
     })
     defer r.close()
     inspect(
@@ -303,9 +301,9 @@ async test "send_request stream" {
 
 ///|
 async test "send_request stream2" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
       let sender = Sender::new(w)
       sender.send_request(Get, "/", extra_headers={
@@ -344,9 +342,9 @@ async test "send_request stream2" {
 
 ///|
 async test "send invalid header" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = @io.pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
       let sender = Sender::new(w, headers={
         "Content-Length": "42",

@@ -20,14 +20,14 @@ pub type Directory
 pub async fn open_detached(
   path : StringView,
   // 0 => read only, 1 => write only, 2 => read write
-  access : Int,
+  access : Int32,
   create~ : Bool,
   append~ : Bool,
   truncate~ : Bool,
   // 0 => no sync, 1 => data sync, 2 => full sync
-  sync~ : Int,
+  sync~ : Int32,
   // permission for file when new file is created
-  mode~ : Int,
+  mode~ : Int32,
   context~ : String,
 ) -> (@fd_util.Fd, Int64) {
   let path_bytes = @os_string.encode(path)
@@ -41,7 +41,7 @@ pub async fn open_detached(
     mode~,
   )
   fn cancel(job_id) raise {
-    guard curr_loop.val is Some(evloop)
+    guard! curr_loop.val is Some(evloop)
     evloop.cancel_job_in_worker(job_id, context~)
   }
 
@@ -58,14 +58,14 @@ pub async fn open_detached(
 pub async fn open(
   path : StringView,
   // 0 => read only, 1 => write only, 2 => read write
-  access : Int,
+  access : Int32,
   create~ : Bool,
   append~ : Bool,
   truncate~ : Bool,
   // 0 => no sync, 1 => data sync, 2 => full sync
-  sync~ : Int,
+  sync~ : Int32,
   // permission for file when new file is created
-  mode~ : Int,
+  mode~ : Int32,
   context~ : String,
 ) -> IoHandle {
   let (fd, kind) = open_detached(
@@ -143,7 +143,11 @@ pub async fn file_time_by_path(
 }
 
 ///|
-pub async fn access(path : StringView, acc : Access, context~ : String) -> Int {
+pub async fn access(
+  path : StringView,
+  acc : Access,
+  context~ : String,
+) -> Int32 {
   let path_bytes = @os_string.encode(path)
   perform_job_in_worker(Job::access(path_bytes, acc), context~) catch {
     @os_error.OSError(errno, context~) =>
@@ -153,7 +157,7 @@ pub async fn access(path : StringView, acc : Access, context~ : String) -> Int {
 }
 
 ///|
-pub async fn chmod(path : StringView, mode : Int, context~ : String) -> Unit {
+pub async fn chmod(path : StringView, mode : Int32, context~ : String) -> Unit {
   let path_bytes = @os_string.encode(path)
   try perform_job_in_worker(Job::chmod(path_bytes, mode), context~) catch {
     @os_error.OSError(errno, context~) =>
@@ -208,7 +212,7 @@ pub async fn symlink(
 }
 
 ///|
-pub async fn mkdir(path : StringView, mode~ : Int, context~ : String) -> Unit {
+pub async fn mkdir(path : StringView, mode~ : Int32, context~ : String) -> Unit {
   let path_bytes = @os_string.encode(path)
   try perform_job_in_worker(Job::mkdir(path_bytes, mode), context~) catch {
     @os_error.OSError(errno, context~) =>
@@ -261,11 +265,11 @@ pub async fn opendir(path : StringView, context~ : String) -> Directory {
 
 ///|
 #cfg(not(platform="windows"))
-pub extern "C" fn Directory::close(self : Directory) -> Int = "closedir"
+pub extern "C" fn Directory::close(self : Directory) -> Int32 = "closedir"
 
 ///|
 #cfg(platform="windows")
-pub extern "C" fn Directory::close(self : Directory) -> Int = "moonbitlang_async_closedir"
+pub extern "C" fn Directory::close(self : Directory) -> Int32 = "moonbitlang_async_closedir"
 
 ///|
 pub async fn readdir(dir : Directory, context~ : String) -> @c_buffer.Buffer {

@@ -27,31 +27,31 @@ extern "C" fn Schannel::free(ch : Schannel) = "moonbitlang_async_schannel_free"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn Schannel::init_client(ch : Schannel, verify~ : Bool) -> Int = "moonbitlang_async_schannel_init_client"
+extern "C" fn Schannel::init_client(ch : Schannel, verify~ : Bool) -> Int32 = "moonbitlang_async_schannel_init_client"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn Schannel::init_server(ch : Schannel) -> Int = "moonbitlang_async_schannel_init_server"
+extern "C" fn Schannel::init_server(ch : Schannel) -> Int32 = "moonbitlang_async_schannel_init_server"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn Schannel::bytes_read(ch : Schannel) -> Int = "moonbitlang_async_schannel_bytes_read"
+extern "C" fn Schannel::bytes_read(ch : Schannel) -> Int32 = "moonbitlang_async_schannel_bytes_read"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn Schannel::bytes_to_write(ch : Schannel) -> Int = "moonbitlang_async_schannel_bytes_to_write"
+extern "C" fn Schannel::bytes_to_write(ch : Schannel) -> Int32 = "moonbitlang_async_schannel_bytes_to_write"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn Schannel::header_size(ch : Schannel) -> Int = "moonbitlang_async_schannel_header_size"
+extern "C" fn Schannel::header_size(ch : Schannel) -> Int32 = "moonbitlang_async_schannel_header_size"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn Schannel::trailer_size(ch : Schannel) -> Int = "moonbitlang_async_schannel_trailer_size"
+extern "C" fn Schannel::trailer_size(ch : Schannel) -> Int32 = "moonbitlang_async_schannel_trailer_size"
 
 ///|
 #cfg(platform="windows")
-fn Schannel::record_overhead(ch : Schannel) -> Int {
+fn Schannel::record_overhead(ch : Schannel) -> Int32 {
   ch.header_size() + ch.trailer_size()
 }
 
@@ -73,11 +73,11 @@ extern "C" fn Schannel::connect(
   ch : Schannel,
   host : @os_string.OsString?,
   in_buffer~ : Bytes,
-  in_buffer_offset~ : Int,
-  in_buffer_len~ : Int,
+  in_buffer_offset~ : Int32,
+  in_buffer_len~ : Int32,
   out_buffer~ : FixedArray[Byte],
-  out_buffer_offset~ : Int,
-  out_buffer_len~ : Int,
+  out_buffer_offset~ : Int32,
+  out_buffer_len~ : Int32,
 ) -> TlsState = "moonbitlang_async_schannel_connect"
 
 ///|
@@ -86,11 +86,11 @@ extern "C" fn Schannel::connect(
 extern "C" fn Schannel::accept(
   ch : Schannel,
   in_buffer~ : Bytes,
-  in_buffer_offset~ : Int,
-  in_buffer_len~ : Int,
+  in_buffer_offset~ : Int32,
+  in_buffer_len~ : Int32,
   out_buffer~ : FixedArray[Byte],
-  out_buffer_offset~ : Int,
-  out_buffer_len~ : Int,
+  out_buffer_offset~ : Int32,
+  out_buffer_len~ : Int32,
 ) -> TlsState = "moonbitlang_async_schannel_accept"
 
 ///|
@@ -101,8 +101,8 @@ struct Tls {
   host : String?
   read_buf : @io.ReaderBuffer
   transport : Transport
-  mut curr_msg_remaining : Int
-  mut curr_msg_trailer : Int
+  mut curr_msg_remaining : Int32
+  mut curr_msg_trailer : Int32
   mut shutdown : Bool
   mut closed : Bool
 }
@@ -132,7 +132,7 @@ async fn Tls::connect(self : Tls) -> Unit {
   }
   let read_buf = self.transport.reader._get_internal_buffer().repr()
   let write_buf = self.transport.write_buf
-  for {
+  while true {
     let ret = self.context.connect(
       host,
       in_buffer=read_buf.buf.unsafe_reinterpret_as_bytes(),
@@ -165,9 +165,9 @@ async fn Tls::connect(self : Tls) -> Unit {
 pub async fn[R : @io.Reader, W : @io.Writer] Tls::client_from_pair(
   reader : R,
   writer : W,
-  verify? : Bool = true,
+  verify~ : Bool = true,
   host? : String,
-  sni? : Bool = true,
+  sni~ : Bool = true,
 ) -> Tls {
   ignore(sni)
   let context = Schannel::new()
@@ -187,11 +187,9 @@ pub async fn[R : @io.Reader, W : @io.Writer] Tls::client_from_pair(
     shutdown: false,
     closed: false,
   }
-  tls.connect() catch {
-    err => {
-      tls.close()
-      raise err
-    }
+  {
+    errdefer tls.close()
+    tls.connect()
   }
   tls
 }
@@ -201,7 +199,7 @@ pub async fn[R : @io.Reader, W : @io.Writer] Tls::client_from_pair(
 async fn Tls::accept(self : Tls) -> Unit {
   let read_buf = self.transport.reader._get_internal_buffer().repr()
   let write_buf = self.transport.write_buf
-  for {
+  while true {
     let ret = self.context.accept(
       in_buffer=read_buf.buf.unsafe_reinterpret_as_bytes(),
       in_buffer_offset=read_buf.start,
@@ -252,18 +250,16 @@ pub async fn[R : @io.Reader, W : @io.Writer] Tls::server_from_pair(
     shutdown: false,
     closed: false,
   }
-  tls.accept() catch {
-    err => {
-      tls.close()
-      raise err
-    }
+  {
+    errdefer tls.close()
+    tls.accept()
   }
   tls
 }
 
 ///|
 #cfg(platform="windows")
-pub impl @io.Reader for Tls with _get_internal_buffer(self) {
+pub impl @io.Reader for Tls with fn _get_internal_buffer(self) {
   self.read_buf
 }
 
@@ -273,17 +269,17 @@ pub impl @io.Reader for Tls with _get_internal_buffer(self) {
 extern "C" fn Schannel::read(
   self : Schannel,
   buf : FixedArray[Byte],
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
 ) -> TlsState = "moonbitlang_async_schannel_read"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn Schannel::msg_trailer(ch : Schannel) -> Int = "moonbitlang_async_schannel_msg_trailer"
+extern "C" fn Schannel::msg_trailer(ch : Schannel) -> Int32 = "moonbitlang_async_schannel_msg_trailer"
 
 ///|
 #cfg(platform="windows")
-pub impl @io.Reader for Tls with _direct_read(self, buf, offset~, max_len~) {
+pub impl @io.Reader for Tls with fn _direct_read(self, buf, offset~, max_len~) {
   if self.closed {
     return 0
   }
@@ -342,13 +338,13 @@ pub impl @io.Reader for Tls with _direct_read(self, buf, offset~, max_len~) {
 extern "C" fn Schannel::write(
   self : Schannel,
   buf : FixedArray[Byte],
-  offset~ : Int, // `offset` marks the start of the whole message
-  len~ : Int, // `len` is the length of payload
+  offset~ : Int32, // `offset` marks the start of the whole message
+  len~ : Int32, // `len` is the length of payload
 ) -> TlsState = "moonbitlang_async_schannel_write"
 
 ///|
 #cfg(platform="windows")
-pub impl @io.Writer for Tls with write_once(self, buf, offset~, len~) {
+pub impl @io.Writer for Tls with fn write_once(self, buf, offset~, len~) {
   let write_buf = self.transport.write_buf
   guard write_buf.len == 0
   let max_len = write_buf.buf.length() -
@@ -375,7 +371,7 @@ pub impl @io.Writer for Tls with write_once(self, buf, offset~, len~) {
 ///|
 #cfg(platform="windows")
 #borrow(ch)
-extern "C" fn Schannel::shutdown(ch : Schannel) -> Int = "moonbitlang_async_schannel_shutdown"
+extern "C" fn Schannel::shutdown(ch : Schannel) -> Int32 = "moonbitlang_async_schannel_shutdown"
 
 ///|
 #cfg(platform="windows")
@@ -404,3 +400,18 @@ let _unused : Unit = {
   ignore(@c_buffer.null)
   ignore(@bytes_util.ascii_to_string)
 }
+
+///|
+#cfg(platform="windows")
+pub extend Tls with @io.Reader::{
+  read,
+  drop,
+  read_all,
+  read_some,
+  read_until,
+  read_exactly,
+}
+
+///|
+#cfg(platform="windows")
+pub extend Tls with @io.Writer::{write, write_once, write_reader, write_string}

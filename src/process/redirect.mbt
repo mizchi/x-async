@@ -38,19 +38,15 @@ pub fn read_from_process() -> (ReadFromProcess, &ProcessOutput) raise {
     write_end_is_async=false,
     context~,
   )
-  try {
-    let io = @event_loop.IoHandle::from_fd(r, kind=Pipe)
-    (
-      { io, read_buf: @io.ReaderBuffer::new() },
-      TempPipeWrite::{ pipe: w, closed: false },
-    )
-  } catch {
-    err => {
-      @fd_util.close(r, kind=Pipe, context~)
-      @fd_util.close(w, kind=Pipe, context~)
-      raise err
-    }
+  errdefer {
+    @fd_util.close(r, kind=Pipe, context~)
+    @fd_util.close(w, kind=Pipe, context~)
   }
+  let io = @event_loop.IoHandle::from_fd(r, kind=Pipe)
+  (
+    { io, read_buf: @io.ReaderBuffer::new(), },
+    TempPipeWrite::{ pipe: w, closed: false, },
+  )
 }
 
 ///|
@@ -65,16 +61,12 @@ pub fn write_to_process() -> (&ProcessInput, WriteToProcess) raise {
     write_end_is_async=true,
     context~,
   )
-  try {
-    let io = @event_loop.IoHandle::from_fd(w, kind=Pipe)
-    (TempPipeRead::{ pipe: r, closed: false }, io)
-  } catch {
-    err => {
-      @fd_util.close(r, kind=Pipe, context~)
-      @fd_util.close(w, kind=Pipe, context~)
-      raise err
-    }
+  errdefer {
+    @fd_util.close(r, kind=Pipe, context~)
+    @fd_util.close(w, kind=Pipe, context~)
   }
+  let io = @event_loop.IoHandle::from_fd(w, kind=Pipe)
+  (TempPipeRead::{ pipe: r, closed: false, }, io)
 }
 
 ///|
@@ -83,12 +75,12 @@ pub fn ReadFromProcess::close(self : ReadFromProcess) -> Unit {
 }
 
 ///|
-pub impl @io.Reader for ReadFromProcess with _get_internal_buffer(self) {
+pub impl @io.Reader for ReadFromProcess with fn _get_internal_buffer(self) {
   self.read_buf
 }
 
 ///|
-pub impl @io.Reader for ReadFromProcess with _direct_read(
+pub impl @io.Reader for ReadFromProcess with fn _direct_read(
   self,
   buf,
   offset~,
@@ -109,7 +101,12 @@ pub fn WriteToProcess::close(self : WriteToProcess) -> Unit {
 }
 
 ///|
-pub impl @io.Writer for WriteToProcess with write_once(self, buf, offset~, len~) {
+pub impl @io.Writer for WriteToProcess with fn write_once(
+  self,
+  buf,
+  offset~,
+  len~,
+) {
   let WriteToProcess(io) = self
   io.write(buf, offset~, len~, context="@process.WriteToProcess::write()")
 }
@@ -120,9 +117,9 @@ pub impl @io.Writer for WriteToProcess with write_once(self, buf, offset~, len~)
 /// see the document of `@fs.open` for more details.
 pub async fn redirect_to_file(
   path : String,
-  append? : Bool = false,
-  create? : Int,
-  truncate? : Bool = false,
+  append~ : Bool = false,
+  create? : Int32,
+  truncate~ : Bool = false,
 ) -> &ProcessOutput {
   let (create, mode) = match create {
     Some(mode) => (true, mode)
@@ -160,44 +157,44 @@ pub async fn redirect_from_file(path : String) -> &ProcessInput {
 ///|
 /// An entity that can be used to redirect stdin of a process
 trait ProcessInput {
-  fd(Self) -> @fd_util.Fd
-  after_spawn(Self) -> Unit = _
+  fn fd(Self) -> @fd_util.Fd
+  fn after_spawn(Self) -> Unit = _
 }
 
 ///|
-impl ProcessInput with after_spawn(_) {
+impl ProcessInput with fn after_spawn(_) {
   ()
 }
 
 ///|
-pub impl ProcessInput for @pipe.PipeRead with fd(self) {
+pub impl ProcessInput for @pipe.PipeRead with fn fd(self) {
   self.fd()
 }
 
 ///|
-pub impl ProcessInput for @stdio.Input with fd(self) {
+pub impl ProcessInput for @stdio.Input with fn fd(self) {
   self.fd()
 }
 
 ///|
 /// An entity that can be used to redirect stdout/stderr of a process
 trait ProcessOutput {
-  fd(Self) -> @fd_util.Fd
-  after_spawn(Self) -> Unit = _
+  fn fd(Self) -> @fd_util.Fd
+  fn after_spawn(Self) -> Unit = _
 }
 
 ///|
-impl ProcessOutput with after_spawn(_) {
+impl ProcessOutput with fn after_spawn(_) {
   ()
 }
 
 ///|
-pub impl ProcessOutput for @pipe.PipeWrite with fd(self) {
+pub impl ProcessOutput for @pipe.PipeWrite with fn fd(self) {
   self.fd()
 }
 
 ///|
-pub impl ProcessOutput for @stdio.Output with fd(self) {
+pub impl ProcessOutput for @stdio.Output with fn fd(self) {
   self.fd()
 }
 
@@ -214,12 +211,12 @@ priv struct TempPipeWrite {
 }
 
 ///|
-impl ProcessOutput for TempPipeWrite with fd(self) {
+impl ProcessOutput for TempPipeWrite with fn fd(self) {
   self.pipe
 }
 
 ///|
-impl ProcessOutput for TempPipeWrite with after_spawn(self) {
+impl ProcessOutput for TempPipeWrite with fn after_spawn(self) {
   if !self.closed {
     self.closed = true
     @fd_util.close(self.pipe, kind=Pipe, context="") catch {
@@ -229,12 +226,12 @@ impl ProcessOutput for TempPipeWrite with after_spawn(self) {
 }
 
 ///|
-impl ProcessInput for TempPipeRead with fd(self) {
+impl ProcessInput for TempPipeRead with fn fd(self) {
   self.pipe
 }
 
 ///|
-impl ProcessInput for TempPipeRead with after_spawn(self) {
+impl ProcessInput for TempPipeRead with fn after_spawn(self) {
   if !self.closed {
     self.closed = true
     @fd_util.close(self.pipe, kind=Pipe, context="") catch {
@@ -247,25 +244,44 @@ impl ProcessInput for TempPipeRead with after_spawn(self) {
 priv struct RedirectToFile(@fd_util.Fd, @fd_util.FileKind)
 
 ///|
-impl ProcessOutput for RedirectToFile with fd(self) {
+impl ProcessOutput for RedirectToFile with fn fd(self) {
   self.0
 }
 
 ///|
-impl ProcessOutput for RedirectToFile with after_spawn(self) {
+impl ProcessOutput for RedirectToFile with fn after_spawn(self) {
   @fd_util.close(self.0, kind=self.1, context="") catch {
     _ => ()
   }
 }
 
 ///|
-impl ProcessInput for RedirectToFile with fd(self) {
+impl ProcessInput for RedirectToFile with fn fd(self) {
   self.0
 }
 
 ///|
-impl ProcessInput for RedirectToFile with after_spawn(self) {
+impl ProcessInput for RedirectToFile with fn after_spawn(self) {
   @fd_util.close(self.0, kind=self.1, context="") catch {
     _ => ()
   }
+}
+
+///|
+pub extend ReadFromProcess with @io.Reader::{
+  read,
+  drop,
+  read_all,
+  read_some,
+  read_until,
+  read_exactly,
+}
+
+///|
+#warnings("-deprecated")
+pub extend WriteToProcess with @io.Writer::{
+  write,
+  write_once,
+  write_reader,
+  write_string,
 }

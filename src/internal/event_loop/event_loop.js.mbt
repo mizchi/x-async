@@ -40,7 +40,7 @@ pub fn reschedule() -> Unit {
 priv type Timer
 
 ///|
-extern "js" fn set_timeout(duration : Int, f : () -> Unit) -> Timer =
+extern "js" fn set_timeout(duration : Int32, f : () -> Unit) -> Timer =
   #| (duration, f) => setTimeout(f, duration)
 
 ///|
@@ -48,16 +48,12 @@ extern "js" fn Timer::cancel(self : Timer) =
   #| (timer) => clearTimeout(timer)
 
 ///|
-pub async fn sleep(duration : Int) -> Unit {
+pub async fn sleep(duration : Int32) -> Unit {
   let coro = @coroutine.current_coroutine()
   let timer = set_timeout(duration, fn() {
     coro.wake()
     reschedule()
   })
-  @coroutine.suspend() catch {
-    err => {
-      timer.cancel()
-      raise err
-    }
-  }
+  errdefer timer.cancel()
+  @coroutine.suspend()
 }

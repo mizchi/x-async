@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/cmp",
+  "moonbitlang/core/json",
+  "moonbitlang/async/internal/coroutine",
+  "moonbitlang/async/internal/io_buffer",
+}
+
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/internal/bytes_util",
+} for "wbtest"
+
+import {
+  "moonbitlang/async",
+} for "test"
+
+import {
+  "moonbitlang/core/debug",
+} for "wbtest"

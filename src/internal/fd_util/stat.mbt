@@ -14,11 +14,11 @@
 
 ///|
 #borrow(out)
-extern "C" fn get_fd_kind_sync_ffi(fd : Fd, out : Ref[Int64]) -> Int = "moonbitlang_async_get_fd_kind_sync"
+extern "C" fn get_fd_kind_sync_ffi(fd : Fd, out : Ref[Int64]) -> Int32 = "moonbitlang_async_get_fd_kind_sync"
 
 ///|
 pub fn get_fd_kind_sync(fd : Fd, context~ : String) -> FileKind raise {
-  let out = @ref.new(0L)
+  let out = Ref(0L)
   if get_fd_kind_sync_ffi(fd, out) < 0 {
     @os_error.check_errno(context)
   }
@@ -26,6 +26,8 @@ pub fn get_fd_kind_sync(fd : Fd, context~ : String) -> FileKind raise {
 }
 
 ///|
+#warnings("-deprecated_syntax")
+#derive(Eq, Show)
 pub(all) enum FileKind {
   Unknown = 0
   Regular = 1
@@ -35,7 +37,7 @@ pub(all) enum FileKind {
   Pipe = 5
   BlockDevice = 6
   CharDevice = 7
-} derive(Eq, Show)
+}
 
 ///|
 pub fn FileKind::can_poll(self : FileKind) -> Bool {
@@ -52,7 +54,7 @@ pub extern "C" fn FileKind::from_sys_kind(sys_kind : Int64) -> FileKind = "moonb
 struct FileTime(FixedArray[Byte])
 
 ///|
-extern "C" fn FileTime::size() -> Int = "moonbitlang_async_sizeof_file_time"
+extern "C" fn FileTime::size() -> Int32 = "moonbitlang_async_sizeof_file_time"
 
 ///|
 pub fn FileTime::new() -> FileTime {
@@ -65,10 +67,10 @@ extern "C" fn FileTime::atime_sec_ffi(self : FileTime) -> Int64 = "moonbitlang_a
 
 ///|
 #borrow(self)
-extern "C" fn FileTime::atime_nsec_ffi(self : FileTime) -> Int = "moonbitlang_async_get_atime_nsec"
+extern "C" fn FileTime::atime_nsec_ffi(self : FileTime) -> Int32 = "moonbitlang_async_get_atime_nsec"
 
 ///|
-pub fn FileTime::atime(self : FileTime) -> (Int64, Int) {
+pub fn FileTime::atime(self : FileTime) -> (Int64, Int32) {
   (self.atime_sec_ffi(), self.atime_nsec_ffi())
 }
 
@@ -78,10 +80,10 @@ extern "C" fn FileTime::mtime_sec_ffi(self : FileTime) -> Int64 = "moonbitlang_a
 
 ///|
 #borrow(self)
-extern "C" fn FileTime::mtime_nsec_ffi(self : FileTime) -> Int = "moonbitlang_async_get_mtime_nsec"
+extern "C" fn FileTime::mtime_nsec_ffi(self : FileTime) -> Int32 = "moonbitlang_async_get_mtime_nsec"
 
 ///|
-pub fn FileTime::mtime(self : FileTime) -> (Int64, Int) {
+pub fn FileTime::mtime(self : FileTime) -> (Int64, Int32) {
   (self.mtime_sec_ffi(), self.mtime_nsec_ffi())
 }
 
@@ -91,9 +93,9 @@ extern "C" fn FileTime::ctime_sec_ffi(self : FileTime) -> Int64 = "moonbitlang_a
 
 ///|
 #borrow(self)
-extern "C" fn FileTime::ctime_nsec_ffi(self : FileTime) -> Int = "moonbitlang_async_get_ctime_nsec"
+extern "C" fn FileTime::ctime_nsec_ffi(self : FileTime) -> Int32 = "moonbitlang_async_get_ctime_nsec"
 
 ///|
-pub fn FileTime::ctime(self : FileTime) -> (Int64, Int) {
+pub fn FileTime::ctime(self : FileTime) -> (Int64, Int32) {
   (self.ctime_sec_ffi(), self.ctime_nsec_ffi())
 }

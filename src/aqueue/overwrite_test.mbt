@@ -15,14 +15,14 @@
 ///|
 async test "discard oldest basic" {
   let q = @async.Queue::new(kind=DiscardOldest(2))
-  for i in 1..=3 {
+  for i in 1..<=3 {
     q.put(i)
   }
   let result = []
   while q.try_get() is Some(x) {
     result.push(x)
   }
-  @json.inspect(result, content=[2, 3])
+  @json.json_inspect(result, content=[2, 3])
 }
 
 ///|
@@ -36,20 +36,20 @@ async test "discard oldest try_put" {
   while q.try_get() is Some(x) {
     result.push(x)
   }
-  @json.inspect(result, content=[1, 2])
+  @json.json_inspect(result, content=[1, 2])
 }
 
 ///|
 async test "discard latest basic" {
   let q = @async.Queue::new(kind=DiscardLatest(2))
-  for i in 1..=3 {
+  for i in 1..<=3 {
     q.put(i)
   }
   let result = []
   while q.try_get() is Some(x) {
     result.push(x)
   }
-  @json.inspect(result, content=[1, 2])
+  @json.json_inspect(result, content=[1, 2])
 }
 
 ///|
@@ -63,5 +63,5 @@ async test "discard latest try_put" {
   while q.try_get() is Some(x) {
     result.push(x)
   }
-  @json.inspect(result, content=[1, 2])
+  @json.json_inspect(result, content=[1, 2])
 }

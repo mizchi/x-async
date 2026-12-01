@@ -14,7 +14,7 @@
 
 ///|
 #borrow(out)
-extern "C" fn get_process_result(pid : Int, out : Ref[Int]) -> Int = "moonbitlang_async_get_process_result"
+extern "C" fn get_process_result(pid : Int32, out : Ref[Int32]) -> Int32 = "moonbitlang_async_get_process_result"
 
 ///|
 /// Execute a system process with command `cmd`,
@@ -38,13 +38,13 @@ extern "C" fn get_process_result(pid : Int, out : Ref[Int]) -> Int = "moonbitlan
 pub async fn spawn_orphan(
   cmd : String,
   args : Array[String],
-  extra_env? : Map[String, String] = {},
-  inherit_env? : Bool = true,
+  extra_env~ : Map[String, String] = {},
+  inherit_env~ : Bool = true,
   stdin? : &ProcessInput,
   stdout? : &ProcessOutput,
   stderr? : &ProcessOutput,
   cwd? : String,
-) -> Int {
+) -> Int32 {
   spawn(
     cmd,
     args,
@@ -61,10 +61,10 @@ pub async fn spawn_orphan(
 ///|
 /// Wait for the process with specfic ID to terminate,
 /// and return the exit code of the process.
-pub async fn wait_pid(pid : Int) -> Int {
+pub async fn wait_pid(pid : Int32) -> Int32 {
   let context = "@process.wait_pid()"
   @event_loop.wait_pid(pid, context~)
-  let out = @ref.new(0)
+  let out = Ref(0)
   let ret = get_process_result(pid, out)
   if ret < 0 {
     @os_error.check_errno(context)
@@ -117,14 +117,14 @@ pub async fn wait_pid(pid : Int) -> Int {
 pub async fn run(
   cmd : String,
   args : Array[String],
-  extra_env? : Map[String, String] = {},
-  inherit_env? : Bool = true,
+  extra_env~ : Map[String, String] = {},
+  inherit_env~ : Bool = true,
   stdin? : &ProcessInput,
   stdout? : &ProcessOutput,
   stderr? : &ProcessOutput,
   cwd? : String,
-  cancel_handler? : CancellationHandler = graceful_cancel(timeout=5000),
-) -> Int {
+  cancel_handler~ : CancellationHandler = graceful_cancel(timeout=5000),
+) -> Int32 {
   let context = "@process.run()"
   let pid = spawn(
     cmd,
@@ -139,13 +139,15 @@ pub async fn run(
   )
   @event_loop.wait_pid(pid, context~) catch {
     _ if @coroutine.is_being_cancelled() =>
-      @async.protect_from_cancel(() => @async.with_task_group(group => {
-        group.spawn_bg(no_wait=true, () => cancel_handler(pid))
-        @event_loop.wait_pid(pid, context~)
-      }))
+      @async.protect_from_cancel(() => {
+        @async.with_task_group(group => {
+          group.spawn_bg(no_wait=true, () => cancel_handler(pid))
+          @event_loop.wait_pid(pid, context~)
+        })
+      })
     err => raise err
   }
-  let out = @ref.new(0)
+  let out = Ref(0)
   let ret = get_process_result(pid, out)
   if ret < 0 {
     @os_error.check_errno(context)
@@ -161,25 +163,18 @@ pub async fn run(
 pub async fn collect_stdout(
   cmd : String,
   args : Array[String],
-  extra_env? : Map[String, String] = {},
-  inherit_env? : Bool = true,
+  extra_env~ : Map[String, String] = {},
+  inherit_env~ : Bool = true,
   stdin? : &ProcessInput,
   stderr? : &ProcessOutput,
   cwd? : String,
-) -> (Int, &@io.Data) {
+) -> (Int32, &@io.Data) {
   let (r, w) = read_from_process()
-  @async.with_task_group(fn(group) {
+  @async.with_task_group(async fn(group) {
     defer r.close()
-    let exit_code = group.spawn(() => run(
-      cmd,
-      args,
-      extra_env~,
-      inherit_env~,
-      stdin?,
-      stdout=w,
-      stderr?,
-      cwd?,
-    ))
+    let exit_code = group.spawn(() => {
+      run(cmd, args, extra_env~, inherit_env~, stdin?, stdout=w, stderr?, cwd?)
+    })
     let output = r.read_all()
     (exit_code.wait(), output)
   })
@@ -193,25 +188,18 @@ pub async fn collect_stdout(
 pub async fn collect_stderr(
   cmd : String,
   args : Array[String],
-  extra_env? : Map[String, String] = {},
-  inherit_env? : Bool = true,
+  extra_env~ : Map[String, String] = {},
+  inherit_env~ : Bool = true,
   stdin? : &ProcessInput,
   stdout? : &ProcessOutput,
   cwd? : String,
-) -> (Int, &@io.Data) {
+) -> (Int32, &@io.Data) {
   let (r, w) = read_from_process()
-  @async.with_task_group(fn(group) {
+  @async.with_task_group(async fn(group) {
     defer r.close()
-    let exit_code = group.spawn(() => run(
-      cmd,
-      args,
-      extra_env~,
-      inherit_env~,
-      stdin?,
-      stdout?,
-      stderr=w,
-      cwd?,
-    ))
+    let exit_code = group.spawn(() => {
+      run(cmd, args, extra_env~, inherit_env~, stdin?, stdout?, stderr=w, cwd?)
+    })
     let output = r.read_all()
     (exit_code.wait(), output)
   })
@@ -226,24 +214,26 @@ pub async fn collect_stderr(
 pub async fn collect_output(
   cmd : String,
   args : Array[String],
-  extra_env? : Map[String, String] = {},
-  inherit_env? : Bool = true,
+  extra_env~ : Map[String, String] = {},
+  inherit_env~ : Bool = true,
   stdin? : &ProcessInput,
   cwd? : String,
-) -> (Int, &@io.Data, &@io.Data) {
+) -> (Int32, &@io.Data, &@io.Data) {
   let (r_out, w_out) = read_from_process()
   let (r_err, w_err) = read_from_process()
-  @async.with_task_group(fn(group) {
-    let exit_code = group.spawn(() => run(
-      cmd,
-      args,
-      extra_env~,
-      inherit_env~,
-      stdin?,
-      stdout=w_out,
-      stderr=w_err,
-      cwd?,
-    ))
+  @async.with_task_group(async fn(group) {
+    let exit_code = group.spawn(() => {
+      run(
+        cmd,
+        args,
+        extra_env~,
+        inherit_env~,
+        stdin?,
+        stdout=w_out,
+        stderr=w_err,
+        cwd?,
+      )
+    })
     let stdout = group.spawn(() => {
       defer r_out.close()
       r_out.read_all()
@@ -265,24 +255,17 @@ pub async fn collect_output(
 pub async fn collect_output_merged(
   cmd : String,
   args : Array[String],
-  extra_env? : Map[String, String] = {},
-  inherit_env? : Bool = true,
+  extra_env~ : Map[String, String] = {},
+  inherit_env~ : Bool = true,
   stdin? : &ProcessInput,
   cwd? : String,
-) -> (Int, &@io.Data) {
+) -> (Int32, &@io.Data) {
   let (r, w) = read_from_process()
-  @async.with_task_group(fn(group) {
+  @async.with_task_group(async fn(group) {
     defer r.close()
-    let exit_code = group.spawn(() => run(
-      cmd,
-      args,
-      extra_env~,
-      inherit_env~,
-      stdin?,
-      stdout=w,
-      stderr=w,
-      cwd?,
-    ))
+    let exit_code = group.spawn(() => {
+      run(cmd, args, extra_env~, inherit_env~, stdin?, stdout=w, stderr=w, cwd?)
+    })
     let output = r.read_all()
     (exit_code.wait(), output)
   })

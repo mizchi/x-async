@@ -27,8 +27,7 @@
 /// # Example
 /// ```mbt check
 /// test {
-///   let _ : Int64 = ms_since_epoch()
-///
+///   let _ : Int64 = @time.ms_since_epoch()
 /// }
 /// ```
 #cfg(target="native")
@@ -54,8 +53,7 @@ extern "js" fn js_now() -> Double =
 /// # Example
 /// ```mbt check
 /// test {
-///   let _ : Int64 = ms_since_epoch()
-///
+///   let _ : Int64 = @time.ms_since_epoch()
 /// }
 /// ```
 #cfg(target="js")

@@ -27,7 +27,7 @@ pub fn ReaderBuffer::new() -> ReaderBuffer {
 ///|
 async fn[R : Reader] ReaderBuffer::try_ensure(
   self : Self,
-  len : Int,
+  len : Int32,
   reader~ : R,
 ) -> Bool {
   if self.len >= len {
@@ -42,7 +42,7 @@ async fn[R : Reader] ReaderBuffer::try_ensure(
       return false
     }
     self.len += n
-  } else {
+  } nobreak {
     true
   }
 }
@@ -52,7 +52,7 @@ async fn[R : Reader] ReaderBuffer::find_opt(
   self : Self,
   target : Bytes,
   reader~ : R,
-) -> Int? {
+) -> Int32? {
   let target_len = target.length()
   for searched = 0 {
     guard self.try_ensure(searched + target_len, reader~) else { return None }
@@ -88,13 +88,16 @@ pub fn[R] BufferedReader::new(reader : R) -> BufferedReader[R] {
 /// or `false` if the underlying reader already reached EOF.
 async fn[R : Reader] BufferedReader::try_ensure(
   self : Self[R],
-  len : Int,
+  len : Int32,
 ) -> Bool {
-  self._get_internal_buffer().try_ensure(len, reader=self.0)
+  Reader::_get_internal_buffer(self).try_ensure(len, reader=self.0)
 }
 
 ///|
-async fn[R : Reader] BufferedReader::ensure(self : Self[R], len : Int) -> Unit {
+async fn[R : Reader] BufferedReader::ensure(
+  self : Self[R],
+  len : Int32,
+) -> Unit {
   if !self.try_ensure(len) {
     raise ReaderClosed
   }
@@ -109,19 +112,22 @@ async fn[R : Reader] BufferedReader::ensure(self : Self[R], len : Int) -> Unit {
 ///
 /// This operation will advance the reader stream,
 /// and will affect the semantic of all index based operations.
-pub async fn[R : Reader] BufferedReader::drop(self : Self[R], n : Int) -> Unit {
+pub async fn[R : Reader] BufferedReader::drop(
+  self : Self[R],
+  n : Int32,
+) -> Unit {
   ignore(Reader::drop(self, n))
 }
 
 ///|
-pub impl[R : Reader] Reader for BufferedReader[R] with _get_internal_buffer(
+pub impl[R : Reader] Reader for BufferedReader[R] with fn _get_internal_buffer(
   self,
 ) {
   self.0._get_internal_buffer()
 }
 
 ///|
-pub impl[R : Reader] Reader for BufferedReader[R] with _direct_read(
+pub impl[R : Reader] Reader for BufferedReader[R] with fn _direct_read(
   self,
   dst,
   offset~,
@@ -138,9 +144,10 @@ pub impl[R : Reader] Reader for BufferedReader[R] with _direct_read(
 /// `ReaderClosed` will be raised.
 /// `op_get` will not advance the reader stream,
 /// so this operation is idempotent.
-pub async fn[R : Reader] BufferedReader::op_get(
+#alias("_[_]")
+pub async fn[R : Reader] BufferedReader::byte_at(
   self : Self[R],
-  index : Int,
+  index : Int32,
 ) -> Byte {
   self.ensure(index + 1)
   let buf = self.0._get_internal_buffer()
@@ -163,15 +170,16 @@ pub async fn[R : Reader] BufferedReader::op_get(
 /// from the reader after `op_as_view`, the view MUST NOT be used again.
 /// The view should be copied via `.to_bytes()`
 /// before consuming data from the reader.
-pub async fn[R : Reader] BufferedReader::op_as_view(
+#alias("_[_:_]")
+pub async fn[R : Reader] BufferedReader::byte_view(
   self : Self[R],
-  start? : Int = 0,
-  end~ : Int,
+  start~ : Int32 = 0,
+  end~ : Int32,
 ) -> BytesView {
   if start == end {
-    return ""
+    return b""
   }
-  guard start < end
+  guard! start < end
   self.ensure(end)
   let buf = self.0._get_internal_buffer()
   buf.buf.unsafe_reinterpret_as_bytes()[buf.start + start:buf.start + end]
@@ -192,7 +200,7 @@ pub async fn[R : Reader] BufferedReader::op_as_view(
 pub async fn[R : Reader] BufferedReader::find_opt(
   self : Self[R],
   target : Bytes,
-) -> Int? {
+) -> Int32? {
   self.0._get_internal_buffer().find_opt(target, reader=self.0)
 }
 
@@ -211,7 +219,7 @@ pub async fn[R : Reader] BufferedReader::find_opt(
 pub async fn[R : Reader] BufferedReader::find(
   self : Self[R],
   target : Bytes,
-) -> Int {
+) -> Int32 {
   match self.find_opt(target) {
     None => raise ReaderClosed
     Some(index) => index
@@ -226,5 +234,14 @@ pub async fn[R : Reader] BufferedReader::find(
 /// will be conusmed from the reader.
 /// The returned string is decoded with UTF8.
 pub async fn[R : Reader] BufferedReader::read_line(self : Self[R]) -> String? {
-  self.read_until("\n")
+  Reader::read_until(self, "\n")
+}
+
+///|
+pub extend BufferedReader with Reader::{
+  read,
+  read_some,
+  read_all,
+  read_until,
+  read_exactly,
 }

@@ -14,7 +14,9 @@
 
 ///|
 async test "is_ENOENT" {
-  let result = try? @fs.open("does_not_exist", mode=ReadOnly)
+  let result = Ok(@fs.open("does_not_exist", mode=ReadOnly)) catch {
+    error => Err(error)
+  }
   guard result is Err(@os_error.OSError(_) as err) else {
     fail("result is not OSError")
   }
@@ -23,7 +25,9 @@ async test "is_ENOENT" {
 
 ///|
 async test "is_EEXIST" {
-  let result = try? @fs.mkdir("src", permission=0o755)
+  let result = Ok(@fs.mkdir("src", permission=0o755)) catch {
+    error => Err(error)
+  }
   guard result is Err(@os_error.OSError(_) as err) else {
     fail("result is not OSError")
   }

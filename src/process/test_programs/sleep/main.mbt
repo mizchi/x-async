@@ -20,27 +20,29 @@ extern "C" fn register_termination_handler() = "register_termination_handler"
 extern "C" fn set_swallow_cancel_signal() = "set_swallow_cancel_signal"
 
 ///|
-extern "C" fn exit(code : Int) = "exit"
+extern "C" fn exit(code : Int32) = "exit"
 
 ///|
 async fn main {
   let mut time = 10_000
   let mut exit_code = 0
-  loop @env.args()[1:] {
-    [] => ()
-    ["-exit-code", .. rest] => {
-      guard rest is [code, .. rest] else { fail("invalid arguments") }
-      exit_code = @strconv.parse_int(code)
-      continue rest
-    }
-    ["-swallow-cancel-signal", ..rest] => {
-      set_swallow_cancel_signal()
-      continue rest
-    }
-    [['-', ..] as flag, ..] => fail("unrecognized argument \{flag}")
-    [t, .. rest] => {
-      time = @strconv.parse_int(t)
-      continue rest
+  for args = @env.args()[1:] {
+    match args {
+      [] => break
+      ["-exit-code", .. rest] => {
+        guard rest is [code, .. rest] else { fail("invalid arguments") }
+        exit_code = @string.parse_int(code)
+        continue rest
+      }
+      ["-swallow-cancel-signal", .. rest] => {
+        set_swallow_cancel_signal()
+        continue rest
+      }
+      [['-', ..] as flag, ..] => fail("unrecognized argument \{flag}")
+      [t, .. rest] => {
+        time = @string.parse_int(t)
+        continue rest
+      }
     }
   }
   register_termination_handler()

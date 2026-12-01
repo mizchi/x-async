@@ -15,7 +15,7 @@
 ///|
 fn try_parse_ipv6(
   input : String,
-) -> (FixedArray[Byte], Int, Int, Int) raise InvalidAddr {
+) -> (FixedArray[Byte], Int32, Int32, Int32) raise InvalidAddr {
   // Make sure the format is [addr]:port
   guard input.has_prefix("[") else {
     // IPv6 address must start with '['
@@ -29,15 +29,15 @@ fn try_parse_ipv6(
   }
 
   // Check the part after the closing bracket, it must be ":port"
-  let remaining = input[bracket_end + 1:] catch { _ => raise InvalidAddr }
+  let remaining = input[bracket_end + 1:]
   guard remaining.has_prefix(":") else {
     // Missing port after IPv6 address
     raise InvalidAddr
   }
 
   // Parse the IPv6 address and port
-  let ip_str = input[1:bracket_end] catch { _ => raise InvalidAddr }
-  let port_str = remaining[1:] catch { _ => raise InvalidAddr }
+  let ip_str = input[1:bracket_end]
+  let port_str = remaining[1:]
 
   // Parse the IPv6 address into a byte array
   let ip_bytes = parse_ipv6_to_bytes(ip_str)
@@ -179,9 +179,9 @@ fn parse_full_ipv6_to_bytes(
 }
 
 ///|
-fn parse_ipv6_group(group : StringView) -> UInt raise InvalidAddr {
+fn parse_ipv6_group(group : StringView) -> UInt32 raise InvalidAddr {
   guard !group.is_empty() && group.length() <= 4 else { raise InvalidAddr }
-  @strconv.parse_uint(group, base=16) catch {
+  @string.parse_uint(group, radix=16) catch {
     _ => raise InvalidAddr
   }
 }
@@ -189,11 +189,11 @@ fn parse_ipv6_group(group : StringView) -> UInt raise InvalidAddr {
 ///|
 fn parse_ipv4_to_bytes(
   ip_str : StringView,
-) -> (UInt, UInt, UInt, UInt) raise InvalidAddr {
+) -> (UInt32, UInt32, UInt32, UInt32) raise InvalidAddr {
   let parts = ip_str.split(".").collect()
   guard parts.length() == 4 else { raise InvalidAddr }
   fn parse_octal(x : StringView) raise InvalidAddr {
-    let value = @strconv.parse_uint(x.to_string()) catch {
+    let value = @string.parse_uint(x.to_owned()) catch {
       _ => raise InvalidAddr
     }
     guard value < 256 else { raise InvalidAddr }
@@ -209,22 +209,22 @@ fn parse_ipv4_to_bytes(
 }
 
 ///|
-fn try_parse_ipv4(input : String) -> (UInt, Int) raise InvalidAddr {
+fn try_parse_ipv4(input : String) -> (UInt32, Int32) raise InvalidAddr {
   // Find the last colon to separate IP and port
   guard input.rev_find(":") is Some(last_colon) else { raise InvalidAddr }
-  let ip_str = input[:last_colon] catch { _ => raise InvalidAddr }
-  let port_str = input[last_colon + 1:] catch { _ => raise InvalidAddr }
+  let ip_str = input[:last_colon]
+  let port_str = input[last_colon + 1:]
   let port = parse_port(port_str)
   // Parse the IP address
-  let (a, b, c, d) = parse_ipv4_to_bytes(ip_str.view())
+  let (a, b, c, d) = parse_ipv4_to_bytes(ip_str[:])
   let ip = (a << 24) | (b << 16) | (c << 8) | d
   (ip, port)
 }
 
 ///|
-fn parse_port(port_str : StringView) -> Int raise InvalidAddr {
+fn parse_port(port_str : StringView) -> Int32 raise InvalidAddr {
   guard !port_str.is_empty() else { raise InvalidAddr }
-  let port = @strconv.parse_int(port_str) catch { _ => raise InvalidAddr }
+  let port = @string.parse_int(port_str) catch { _ => raise InvalidAddr }
   guard 0 <= port && port < 65536 else { raise InvalidAddr }
   port
 }
@@ -248,7 +248,7 @@ fn write_ipv6_str(addr : @c_buffer.Buffer, logger : &Logger) -> Unit {
       add_zero_group(zero_group_start, i)
       continue i + 1, i + 1
     }
-  } else {
+  } nobreak {
     add_zero_group(zero_group_start, i)
   }
   let is_v4_mapped = match longest_zero_group {
@@ -276,13 +276,12 @@ fn write_ipv6_str(addr : @c_buffer.Buffer, logger : &Logger) -> Unit {
     }
   }
   if is_v4_mapped {
-    logger
-    ..write_object(addr[12].to_int())
-    ..write_string(".")
-    ..write_object(addr[13].to_int())
-    ..write_string(".")
-    ..write_object(addr[14].to_int())
-    ..write_string(".")
-    ..write_object(addr[15].to_int())
+    logger.write_object(addr[12].to_int())
+    logger.write_string(".")
+    logger.write_object(addr[13].to_int())
+    logger.write_string(".")
+    logger.write_object(addr[14].to_int())
+    logger.write_string(".")
+    logger.write_object(addr[15].to_int())
   }
 }

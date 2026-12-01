@@ -13,26 +13,31 @@
 // limitations under the License.
 
 ///|
+#warnings("-fragile_catch_all")
 async test "manual cancel" {
-  let buf = StringBuilder::new()
-  let result = try? @async.with_task_group(fn(root) {
-    let task = root.spawn(allow_failure=true, fn() {
-      try {
-        @async.sleep(300)
-        buf.write_string("task finished\n")
-      } catch {
-        err => {
-          buf.write_string("cancelled by error \{err}\n")
-          raise err
+  let buf = StringBuilder()
+  let result = Ok(
+    @async.with_task_group(async fn(root) {
+      let task = root.spawn(allow_failure=true, async fn() {
+        try {
+          @async.sleep(300)
+          buf.write_string("task finished\n")
+        } catch {
+          err => {
+            buf.write_string("cancelled by error \{err}\n")
+            raise err
+          }
         }
-      }
-    })
-    @async.sleep(100)
-    task.cancel()
-    @async.sleep(200)
-    buf.write_string("main task exit\n")
-  })
-  buf.write_string(result.to_string())
+      })
+      @async.sleep(100)
+      task.cancel()
+      @async.sleep(200)
+      buf.write_string("main task exit\n")
+    }),
+  ) catch {
+    error => Err(error)
+  }
+  buf.write_string(@debug.to_string(result))
   inspect(
     buf.to_string(),
     content=(
@@ -44,55 +49,63 @@ async test "manual cancel" {
 }
 
 ///|
-suberror Err derive(Show)
+#warnings("-deprecated_syntax")
+#derive(Show)
+suberror Err
 
 ///|
+#warnings("-fragile_catch_all")
 async test "error propagation" {
-  let buf = StringBuilder::new()
-  let result = try? @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
-      @async.sleep(300)
-      raise Err
-    })
-    root.spawn_bg(fn() {
-      try {
-        @async.sleep(200)
-        buf.write_string("task 2, tick 1\n")
-        @async.sleep(200)
-        buf.write_string("task 2, tick 2\n")
-      } catch {
-        err => {
-          buf.write_string("task 2 cancelled with error \{err}\n")
-          raise err
+  let buf = StringBuilder()
+  let result = Ok(
+    @async.with_task_group(fn(root) {
+      root.spawn_bg(async fn() {
+        @async.sleep(300)
+        raise Err
+      })
+      root.spawn_bg(async fn() {
+        try {
+          @async.sleep(200)
+          buf.write_string("task 2, tick 1\n")
+          @async.sleep(200)
+          buf.write_string("task 2, tick 2\n")
+        } catch {
+          err => {
+            buf.write_string("task 2 cancelled with error \{err}\n")
+            raise err
+          }
+        } noraise {
+          _ => buf.write_string("task 2 normal exit\n")
         }
-      } noraise {
-        _ => buf.write_string("task 2 normal exit\n")
-      }
-    })
-  })
-  buf.write_string(result.to_string())
+      })
+    }),
+  ) catch {
+    error => Err(error)
+  }
+  buf.write_string(@debug.to_string(result))
   inspect(
     buf.to_string(),
     content=(
       #|task 2, tick 1
       #|task 2 cancelled with error Cancelled
-      #|Err(Err)
+      #|Err(<moonbitlang/async_blackbox_test.Err.Err: ...>)
     ),
   )
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "multiple scope" {
-  let buf = StringBuilder::new()
+  let buf = StringBuilder()
   @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       try
         @async.with_task_group(fn(ctx) {
-          ctx.spawn_bg(fn() {
+          ctx.spawn_bg(async fn() {
             @async.sleep(200)
             raise Err
           })
-          ctx.spawn_bg(fn() {
+          ctx.spawn_bg(async fn() {
             try @async.sleep(400) catch {
               err => {
                 buf.write_string("ctx 1 task 2 cancelled with \{err}\n")
@@ -109,14 +122,14 @@ async test "multiple scope" {
         _ => buf.write_string("ctx 1 finished normally\n")
       }
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       try
         @async.with_task_group(fn(ctx) {
-          ctx.spawn_bg(fn() {
+          ctx.spawn_bg(async fn() {
             @async.sleep(500)
             raise Err
           })
-          ctx.spawn_bg(fn() {
+          ctx.spawn_bg(async fn() {
             try @async.sleep(300) catch {
               err => {
                 buf.write_string("ctx 2 task 2 cancelled with \{err}\n")
@@ -148,28 +161,34 @@ async test "multiple scope" {
 
 ///|
 async test "recursive cancel" {
-  let buf = StringBuilder::new()
-  buf.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(fn() {
-        for _ in 0..<2 {
-          @async.sleep(400)
-          buf.write_string("tick\n")
-        }
-      })
-      let task = root.spawn(allow_failure=true, fn() {
-        @async.sleep(1000) catch {
-          err => buf.write_string("first sleep cancelled with \{err}\n")
-        }
-        @async.sleep(1000) catch {
-          err => buf.write_string("second sleep cancelled with \{err}\n")
-        }
-        buf.write_string("task finished\n")
-      })
-      @async.sleep(600)
-      task.cancel()
-      buf.write_string("main task exit\n")
-    }),
+  let buf = StringBuilder()
+  buf.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          root.spawn_bg(async fn() {
+            for _ in 0..<2 {
+              @async.sleep(400)
+              buf.write_string("tick\n")
+            }
+          })
+          let task = root.spawn(allow_failure=true, async fn() {
+            @async.sleep(1000) catch {
+              err => buf.write_string("first sleep cancelled with \{err}\n")
+            }
+            @async.sleep(1000) catch {
+              err => buf.write_string("second sleep cancelled with \{err}\n")
+            }
+            buf.write_string("task finished\n")
+          })
+          @async.sleep(600)
+          task.cancel()
+          buf.write_string("main task exit\n")
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     buf.to_string(),
@@ -187,60 +206,74 @@ async test "recursive cancel" {
 
 ///|
 async test "spawn directly error" {
-  let buf = StringBuilder::new()
-  buf.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(fn() {
-        @async.with_task_group(fn(group) {
-          @async.sleep(1)
-          group.spawn_bg(() => raise Err)
-          buf.write_string("after spawn\n")
-          @async.sleep(400)
-          buf.write_string("main task exit\n")
-        })
-      })
-      @async.sleep(200)
-    }),
+  let buf = StringBuilder()
+  buf.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          root.spawn_bg(async fn() {
+            @async.with_task_group(async fn(group) {
+              @async.sleep(1)
+              group.spawn_bg(() => raise Err)
+              buf.write_string("after spawn\n")
+              @async.sleep(400)
+              buf.write_string("main task exit\n")
+            })
+          })
+          @async.sleep(200)
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     buf.to_string(),
     content=(
       #|after spawn
-      #|Err(Err)
+      #|Err(<moonbitlang/async_blackbox_test.Err.Err: ...>)
     ),
   )
 }
 
 ///|
 async test "error in cancellation" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(no_wait=true, fn() {
-        @async.sleep(1000) catch {
-          _ => {
-            log.write_string("causing other error in cancellation handler\n")
-            raise Err
-          }
-        }
-      })
-      @async.sleep(200)
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          root.spawn_bg(no_wait=true, async fn() {
+            @async.sleep(1000) catch {
+              _ => {
+                log.write_string(
+                  "causing other error in cancellation handler\n",
+                )
+                raise Err
+              }
+            }
+          })
+          @async.sleep(200)
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
     content=(
       #|causing other error in cancellation handler
-      #|Err(Err)
+      #|Err(<moonbitlang/async_blackbox_test.Err.Err: ...>)
     ),
   )
 }
 
 ///|
 async test "immediately cancelled" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(fn(root) {
-    let task = root.spawn(allow_failure=true, fn() {
+    let task = root.spawn(allow_failure=true, async fn() {
       defer log.write_string("task terminated\n")
       log.write_string("task started\n")
       @async.sleep(100)
@@ -262,11 +295,15 @@ async test "immediately cancelled" {
 
 ///|
 async test "immediate failure" {
-  let result = try? @async.with_task_group(group => {
-    group.spawn_bg(() => raise Failure::Failure("failure"))
-    group.spawn_bg(() => group.spawn_bg(() => @async.sleep(100)))
-  })
-  inspect(
+  let result = Ok(
+    @async.with_task_group(group => {
+      group.spawn_bg(() => raise Failure::Failure("failure"))
+      group.spawn_bg(() => group.spawn_bg(() => @async.sleep(100)))
+    }),
+  ) catch {
+    error => Err(error)
+  }
+  @debug.debug_inspect(
     result,
     content=(
       #|Err(Failure("failure"))

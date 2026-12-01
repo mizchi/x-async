@@ -19,27 +19,27 @@ let data : Bytes = Bytes::make(1024, 0)
 async fn client(
   rand : @random.Rand,
   dst : @socket.Addr,
-  total_conn~ : Int,
-  max_concurrent_conn~ : Int,
-  conn_duration~ : Int,
+  total_conn~ : Int32,
+  max_concurrent_conn~ : Int32,
+  conn_duration~ : Int32,
 ) -> (Int64, Double) {
   let mut throughput_sum : Int64 = 0
   let mut latency_sum : Int64 = 0
   @async.with_task_group(fn(group) {
     let mut remaining = total_conn
     for _ in 0..<max_concurrent_conn {
-      group.spawn_bg(fn() {
+      group.spawn_bg(async fn() {
         let buf = FixedArray::make(1024, b'0')
         while remaining > 0 {
           remaining -= 1
           @async.sleep(rand.int(limit=conn_duration / 10))
           let conn = @socket.Tcp::connect(dst)
           defer conn.close()
-          @async.with_task_group(fn(conn_group) {
+          @async.with_task_group(async fn(conn_group) {
             let mut send_count : Int64 = 0
             let mut recv_count : Int64 = 0
             let mut before : Int64 = 0
-            conn_group.spawn_loop(no_wait=true, fn() {
+            conn_group.spawn_loop(no_wait=true, async fn() {
               if send_count == 0 {
                 before = @async.now()
               }
@@ -47,7 +47,7 @@ async fn client(
               send_count += data.length().to_int64()
               IterContinue
             })
-            conn_group.spawn_loop(no_wait=true, fn() {
+            conn_group.spawn_loop(no_wait=true, async fn() {
               let n = conn.read(buf)
               if recv_count == 0 {
                 latency_sum += @async.now() - before
@@ -76,48 +76,49 @@ async fn main {
   let mut max_concurrent_conn = 100
   let mut conn_duration = 500
   let mut addr_str = ""
-  loop @env.args()[1:] {
-    [] => ()
-    ["-total-conn", .. rest] => {
-      guard rest is [n, .. rest] else {
-        fail("expected total connection number")
+  for args = @env.args()[1:] {
+    match args {
+      [] => break
+      ["-total-conn", .. rest] => {
+        guard rest is [n, .. rest] else {
+          fail("expected total connection number")
+        }
+        total_conn = @string.parse_int(n)
+        continue rest
       }
-      total_conn = @strconv.parse_int(n)
-      continue rest
-    }
-    ["-max-concurrent", .. rest] => {
-      guard rest is [n, .. rest] else {
-        fail("expected max concurrent connection count")
+      ["-max-concurrent", .. rest] => {
+        guard rest is [n, .. rest] else {
+          fail("expected max concurrent connection count")
+        }
+        max_concurrent_conn = @string.parse_int(n)
+        continue rest
       }
-      max_concurrent_conn = @strconv.parse_int(n)
-      continue rest
-    }
-    ["-conn-duration", .. rest] => {
-      guard rest is [n, .. rest] else {
-        fail("expected duration of connection in milliseconds")
+      ["-conn-duration", .. rest] => {
+        guard rest is [n, .. rest] else {
+          fail("expected duration of connection in milliseconds")
+        }
+        conn_duration = @string.parse_int(n)
+        continue rest
       }
-      conn_duration = @strconv.parse_int(n)
-      continue rest
-    }
-    [opt, ..] if opt.has_prefix("-") => fail("unknown option `\{opt}`")
-    [addr, .. rest] => {
-      guard addr_str == "" else {
-        fail("server addres supplied multiple times")
+      [opt, ..] if opt.has_prefix("-") => fail("unknown option `\{opt}`")
+      [addr, .. rest] => {
+        guard addr_str == "" else {
+          fail("server addres supplied multiple times")
+        }
+        addr_str = addr
+        continue rest
       }
-      addr_str = addr
-      continue rest
     }
   }
   guard addr_str != "" else { fail("server address not supplied") }
   let addr = @socket.Addr::parse(addr_str)
   let rand = {
-    let seed = @buffer.new()
+    let seed = Buffer()
     let now = @env.now()
-    seed
-    ..write_uint64_le(now)
-    ..write_uint64_le(now)
-    ..write_uint64_le(now)
-    ..write_uint64_le(now)
+    seed.write_uint64_le(now)
+    seed.write_uint64_le(now)
+    seed.write_uint64_le(now)
+    seed.write_uint64_le(now)
     @random.Rand::chacha8(seed=seed.contents())
   }
   let (throughput, average_latency) = client(
@@ -129,10 +130,12 @@ async fn main {
   )
   fn show_size(n : Int64) {
     let units = ["b", "kb", "mb", "gb"]
-    loop (units[:], n.to_double()) {
-      ([], _) => panic()
-      ([_, .. rest], n) if n >= 1024 => continue (rest, n / 1024)
-      ([unit, ..], n) => "\{n} \{unit}"
+    for remaining = units[:], size = n.to_double() {
+      match remaining {
+        [] => panic()
+        [_, .. rest] if size >= 1024 => continue rest, size / 1024
+        [unit, ..] => break "\{size} \{unit}"
+      }
     }
   }
 

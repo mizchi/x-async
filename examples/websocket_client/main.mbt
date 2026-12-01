@@ -26,7 +26,7 @@ async fn main {
 ///|
 /// Run Autobahn WebSocket test suite
 pub async fn run_autobahn_tests() -> Unit {
-  let host = @sys.get_env_vars()
+  let host = @env.get_env_vars()
     .get("WS_TEST_HOST")
     .unwrap_or("127.0.0.1".to_string())
   let port = 9001
@@ -53,14 +53,14 @@ pub async fn run_autobahn_tests() -> Unit {
 
 ///|
 /// Get the total number of test cases
-async fn get_case_count(host : String, port : Int) -> Int {
+async fn get_case_count(host : String, port : Int32) -> Int32 {
   let client = @websocket.connect("ws://\{host}:\{port}/getCaseCount")
   defer client.close()
   let message = client.recv()
   match message.kind {
     Text => {
       let count_str = message.read_all().text()
-      @strconv.parse_int(count_str)
+      @string.parse_int(radix=10, count_str)
     }
     Binary => {
       @stdio.stdout.write("Error: Expected text message with case count\n")
@@ -73,14 +73,14 @@ async fn get_case_count(host : String, port : Int) -> Int {
 /// Run a single test case - echo all messages back to server
 async fn run_test_case(
   host : String,
-  port : Int,
-  case_id : Int,
+  port : Int32,
+  case_id : Int32,
   agent : String,
 ) -> Unit {
   let client = @websocket.connect(
     "ws://\{host}:\{port}/runCase?case=\{case_id}&agent=\{agent}",
   )
-  for {
+  while true {
     let message = client.recv() catch {
       @websocket.ConnectionClosed(_, _) =>
         // Test case completed
@@ -91,14 +91,16 @@ async fn run_test_case(
       }
     }
     // Echo the message back (core test logic)
-    client..start_message(message.kind)..write_reader(message)..end_message()
+    client.start_message(message.kind)
+    client.write_reader(message)
+    client.end_message()
   }
   client.close()
 }
 
 ///|
 /// Update test reports on the server
-async fn update_reports(host : String, port : Int, agent : String) -> Unit {
+async fn update_reports(host : String, port : Int32, agent : String) -> Unit {
   let client = @websocket.connect(
     "ws://\{host}:\{port}/updateReports?agent=\{agent}",
   )

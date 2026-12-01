@@ -19,7 +19,7 @@ async test "walk sequential" {
     files.sort()
     dirs.push((path, files))
   })
-  @json.inspect(dirs, content=[
+  @json.json_inspect(dirs, content=[
     ["test_directory", ["file", "inner1"]],
     ["test_directory/inner1", ["file", "inner2"]],
     ["test_directory/inner1/inner2", ["file"]],
@@ -29,9 +29,9 @@ async test "walk sequential" {
 ///|
 async test "walk parallel" {
   @async.sleep(300)
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   let mut i = 0
-  @fs.walk("test_directory", max_concurrency=2, fn(path, _) {
+  @fs.walk("test_directory", max_concurrency=2, async fn(path, _) {
     i = i + 1
     log.write_string("handling \{path}\n")
     @async.sleep(if i == 1 { 200 } else { 300 })
@@ -53,12 +53,16 @@ async test "walk parallel" {
 
 ///|
 async test "walk failure" {
-  let log = StringBuilder::new()
-  inspect(
-    try? @fs.walk("test_directory", max_concurrency=1, fn(path, _) {
-      log.write_string("handling \{path}\n")
-      raise Failure::Failure("failure when handling directory")
-    }),
+  let log = StringBuilder()
+  @debug.debug_inspect(
+    Ok(
+      @fs.walk("test_directory", max_concurrency=1, (path, _) => {
+        log.write_string("handling \{path}\n")
+        raise Failure::Failure("failure when handling directory")
+      }),
+    ) catch {
+      error => Err(error)
+    },
     content=(
       #|Err(Failure("failure when handling directory"))
     ),
@@ -74,15 +78,19 @@ async test "walk failure" {
 
 ///|
 async test "walk allow_failure" {
-  let log = StringBuilder::new()
-  inspect(
-    try? @fs.walk("test_directory", allow_failure=true, max_concurrency=1, fn(
-      path,
-      _,
-    ) {
-      log.write_string("handling \{path}\n")
-      raise Failure::Failure("failure when handling directory")
-    }),
+  let log = StringBuilder()
+  @debug.debug_inspect(
+    Ok(
+      @fs.walk("test_directory", allow_failure=true, max_concurrency=1, fn(
+        path,
+        _,
+      ) raise {
+        log.write_string("handling \{path}\n")
+        raise Failure::Failure("failure when handling directory")
+      }),
+    ) catch {
+      error => Err(error)
+    },
     content="Ok(())",
   )
   inspect(
@@ -99,17 +107,17 @@ async test "walk allow_failure" {
 ///|
 async test "walk exclude 1" {
   let walked = []
-  @fs.walk("test_directory", exclude=p => p is [.., '1'], (path, _) => walked.push(
-    path,
-  ))
-  @json.inspect(walked, content=["test_directory"])
+  @fs.walk("test_directory", exclude=p => p is [.., '1'], (path, _) => {
+    walked.push(path)
+  })
+  @json.json_inspect(walked, content=["test_directory"])
 }
 
 ///|
 async test "walk exclude 2" {
   let walked = []
-  @fs.walk("test_directory", exclude=p => p is [.., '2'], (path, _) => walked.push(
-    path,
-  ))
-  @json.inspect(walked, content=["test_directory", "test_directory/inner1"])
+  @fs.walk("test_directory", exclude=p => p is [.., '2'], (path, _) => {
+    walked.push(path)
+  })
+  @json.json_inspect(walked, content=["test_directory", "test_directory/inner1"])
 }

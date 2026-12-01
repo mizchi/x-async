@@ -14,9 +14,9 @@
 
 ///|
 async test "retry immediate" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   let mut i = 0
-  @async.retry(Immediate, fn() {
+  @async.retry(Immediate, () => {
     log.write_string("tick \{i}\n")
     i = i + 1
     if i < 3 {
@@ -36,9 +36,9 @@ async test "retry immediate" {
 
 ///|
 async test "retry fixed" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    root.spawn_bg(async fn() {
       for i in 0..<3 {
         @async.sleep(200)
         log.write_string("tick \{i}\n")
@@ -46,7 +46,7 @@ async test "retry fixed" {
     })
     @async.sleep(100)
     let mut i = 0
-    @async.retry(FixedDelay(200), fn() {
+    @async.retry(FixedDelay(200), () => {
       log.write_string("loop \{i}\n")
       i = i + 1
       if i < 3 {
@@ -70,26 +70,32 @@ async test "retry fixed" {
 
 ///|
 async test "retry exponential" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(fn() {
-        for i in 0..<7 {
-          @async.sleep(200)
-          log.write_string("tick \{i}\n")
-        }
-      })
-      @async.sleep(100)
-      let mut i = 0
-      @async.retry(ExponentialDelay(initial=200, factor=2, maximum=600), fn() {
-        log.write_string("loop \{i}\n")
-        i = i + 1
-        if i < 4 {
-          raise Err
-        }
-      })
-      log.write_string("retry completed\n")
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          root.spawn_bg(async fn() {
+            for i in 0..<7 {
+              @async.sleep(200)
+              log.write_string("tick \{i}\n")
+            }
+          })
+          @async.sleep(100)
+          let mut i = 0
+          @async.retry(ExponentialDelay(initial=200, factor=2, maximum=600), () => {
+            log.write_string("loop \{i}\n")
+            i = i + 1
+            if i < 4 {
+              raise Err
+            }
+          })
+          log.write_string("retry completed\n")
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
@@ -113,10 +119,10 @@ async test "retry exponential" {
 
 ///|
 async test "retry cancelled1" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   let mut i = 0
-  @async.with_timeout(500, fn() {
-    @async.retry(Immediate, fn() {
+  @async.with_timeout(500, async fn() {
+    @async.retry(Immediate, async fn() {
       @async.sleep(200)
       log.write_string("loop \{i}\n")
       i = i + 1
@@ -138,10 +144,10 @@ async test "retry cancelled1" {
 
 ///|
 async test "retry cancelled2" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   let mut i = 0
-  @async.with_timeout(500, fn() {
-    @async.retry(FixedDelay(200), fn() {
+  @async.with_timeout(500, async fn() {
+    @async.retry(FixedDelay(200), () => {
       log.write_string("loop \{i}\n")
       i = i + 1
       raise Err
@@ -163,9 +169,9 @@ async test "retry cancelled2" {
 
 ///|
 async test "retry fatal_error" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   fn fatal_error(err) {
-    not(err is @async.TimeoutError)
+    !(err is @async.TimeoutError)
   }
 
   let mut i = 0
@@ -179,8 +185,10 @@ async test "retry fatal_error" {
     }
   }
 
-  inspect(
-    try? @async.retry(Immediate, fatal_error~, worker),
+  @debug.debug_inspect(
+    Ok(@async.retry(Immediate, fatal_error~, worker)) catch {
+      error => Err(error)
+    },
     content=(
       #|Err(Failure("fatal error"))
     ),

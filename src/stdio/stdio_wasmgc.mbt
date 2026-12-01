@@ -21,7 +21,7 @@ struct Input {
 }
 
 ///|
-pub impl @io.Reader for Input with _direct_read(self, buf, offset~, max_len~) {
+pub impl @io.Reader for Input with fn _direct_read(self, buf, offset~, max_len~) {
   let read = match self.io.read(max_len.to_int64().reinterpret_as_uint64()) {
     Ok(data) => data
     Err(@streams.StreamError::Closed) => return 0
@@ -32,7 +32,7 @@ pub impl @io.Reader for Input with _direct_read(self, buf, offset~, max_len~) {
 }
 
 ///|
-pub impl @io.Reader for Input with _get_internal_buffer(self) {
+pub impl @io.Reader for Input with fn _get_internal_buffer(self) {
   self.read_buf
 }
 
@@ -40,7 +40,7 @@ pub impl @io.Reader for Input with _get_internal_buffer(self) {
 struct Output(@streams.OutputStream)
 
 ///|
-pub impl @io.Writer for Output with write_once(self, buf, offset~, len~) {
+pub impl @io.Writer for Output with fn write_once(self, buf, offset~, len~) {
   let can_write = self.0.check_write().unwrap().to_int()
   if can_write == 0 {
     return 0

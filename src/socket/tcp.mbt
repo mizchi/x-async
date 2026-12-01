@@ -58,13 +58,14 @@ struct TcpServer {
 /// packets from the previous listener of the address may be accidentally received.
 pub fn TcpServer::new(
   addr : Addr,
-  dual_stack? : Bool = true,
-  reuse_addr? : Bool = false,
+  dual_stack~ : Bool = true,
+  reuse_addr~ : Bool = false,
 ) -> TcpServer raise {
   let context = "@socket.TcpServer::new()"
   let family = addr.family()
   let sock = make_tcp_socket(family, context~)
-  try {
+  {
+    errdefer @fd_util.close(sock, kind=Socket, context~)
     if addr.is_ipv6() && addr.is_ipv6_wildcard() {
       if 0 != set_ipv6_only(sock, !dual_stack) {
         @os_error.check_errno(context)
@@ -79,13 +80,8 @@ pub fn TcpServer::new(
     if 0 != listen_ffi(sock) {
       @os_error.check_errno(context)
     }
-  } catch {
-    err => {
-      @fd_util.close(sock, kind=Socket, context~)
-      raise err
-    }
   }
-  { io: @event_loop.IoHandle::from_fd(sock, kind=Socket), family }
+  { io: @event_loop.IoHandle::from_fd(sock, kind=Socket), family, }
 }
 
 ///|
@@ -113,21 +109,21 @@ pub fn TcpServer::addr(server : TcpServer) -> Addr {
 pub async fn TcpServer::run_forever(
   self : TcpServer,
   f : async (Tcp, Addr) -> Unit,
-  allow_failure? : Bool = true,
-  max_connections? : Int,
+  allow_failure~ : Bool = true,
+  max_connections? : Int32,
 ) -> Unit {
   defer self.close()
   let conn_limit = match max_connections {
     None => None
     Some(n) => Some(@async.Semaphore::new(n))
   }
-  @async.with_task_group(fn(group) {
-    for {
+  @async.with_task_group(async fn(group) {
+    while true {
       let (conn, addr) = self.accept()
       if conn_limit is Some(limit) {
         limit.acquire()
       }
-      group.spawn_bg(allow_failure~, fn() {
+      group.spawn_bg(allow_failure~, async fn() {
         defer conn.close()
         if conn_limit is Some(limit) {
           defer limit.release()
@@ -153,18 +149,14 @@ pub async fn TcpServer::accept(self : TcpServer) -> (Tcp, Addr) {
   // Create a big enough Addr to hold both IPv4 and IPv6 address
   let addr = Addr::empty(self.family)
   let conn = self.io.accept(addr.0, context="@socket.TcpServer::accept")
-  try {
+  {
+    errdefer conn.close()
     if disable_nagle(conn.fd()) < 0 {
       @os_error.check_errno("@socket.TcpServer::accept(): set TCP_NODELAY")
     }
     @fd_util.set_cloexec(conn.fd(), context="@socket.TcpServer::accept()")
-  } catch {
-    err => {
-      conn.close()
-      raise err
-    }
   }
-  ({ io: conn, family: self.family, read_buf: @io.ReaderBuffer::new() }, addr)
+  ({ io: conn, family: self.family, read_buf: @io.ReaderBuffer::new(), }, addr)
 }
 
 ///|
@@ -180,7 +172,7 @@ pub async fn TcpServer::accept(self : TcpServer) -> (Tcp, Addr) {
     @os_error.check_errno("@socket.TcpServer::accept(): set TCP_NODELAY")
   }
   let addr = getpeername(conn_sock, self.family, context~)
-  ({ io: conn, family: self.family, read_buf: @io.ReaderBuffer::new() }, addr)
+  ({ io: conn, family: self.family, read_buf: @io.ReaderBuffer::new(), }, addr)
 }
 
 ///|
@@ -195,9 +187,9 @@ pub async fn TcpServer::accept(self : TcpServer) -> (Tcp, Addr) {
 /// `keep_alive_interval` is the time in seconds between two keep alive probes.
 pub fn Tcp::enable_keepalive(
   self : Tcp,
-  idle_before_keep_alive? : Int = -1,
-  keep_alive_count? : Int = -1,
-  keep_alive_interval? : Int = -1,
+  idle_before_keep_alive~ : Int32 = -1,
+  keep_alive_count~ : Int32 = -1,
+  keep_alive_interval~ : Int32 = -1,
 ) -> Unit raise {
   let ret = enable_keepalive_ffi(
     self.io.fd(),
@@ -217,18 +209,14 @@ pub async fn Tcp::connect(addr : Addr) -> Tcp {
   let family = addr.family()
   let sock = make_tcp_socket(family, context~)
   let conn = @event_loop.IoHandle::from_fd(sock, kind=Socket)
-  try {
+  {
+    errdefer conn.close()
     if disable_nagle(sock) < 0 {
       @os_error.check_errno("@socket.Tcp::connect(): set TCP_NODELAY")
     }
     conn.connect(addr.0, context~)
-  } catch {
-    err => {
-      conn.close()
-      raise err
-    }
   }
-  { io: conn, family, read_buf: @io.ReaderBuffer::new() }
+  { io: conn, family, read_buf: @io.ReaderBuffer::new(), }
 }
 
 ///|
@@ -246,16 +234,30 @@ pub fn Tcp::addr(sock : Tcp) -> Addr {
 /// At most one task can read from a TCP socket at any time.
 /// To allow multiple reader,
 /// use a worker task for reading and use `@async.Queue` to distribute the data.
-pub impl @io.Reader for Tcp with _direct_read(self, buf, offset~, max_len~) {
+pub impl @io.Reader for Tcp with fn _direct_read(self, buf, offset~, max_len~) {
   self.io.read(buf, offset~, len=max_len, context="@socket.Tcp::read()")
 }
 
 ///|
-pub impl @io.Reader for Tcp with _get_internal_buffer(self) {
+pub impl @io.Reader for Tcp with fn _get_internal_buffer(self) {
   self.read_buf
 }
 
 ///|
-pub impl @io.Writer for Tcp with write_once(self, buf, offset~, len~) {
+pub impl @io.Writer for Tcp with fn write_once(self, buf, offset~, len~) {
   self.io.write(buf, offset~, len~, context="@socket.Tcp::write()")
 }
+
+///|
+pub extend Tcp with @io.Reader::{
+  read,
+  drop,
+  read_all,
+  read_some,
+  read_until,
+  read_exactly,
+}
+
+///|
+#warnings("-deprecated")
+pub extend Tcp with @io.Writer::{write, write_once, write_reader, write_string}

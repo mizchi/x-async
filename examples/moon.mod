@@ -1,0 +1,24 @@
+name = "moonbitlang/async_examples"
+
+version = "0.3.0"
+
+import {
+  "moonbitlang/async@0.16.2",
+  "moonbitlang/x@0.5.9",
+}
+
+readme = "README.md"
+
+repository = "https://github.com/moonbitlang/async"
+
+license = "Apache-2.0"
+
+keywords = [ ]
+
+description = "Examples for `moonbitlang/async`"
+
+source = "."
+
+preferred_target = "native"
+
+supported_targets = "native"

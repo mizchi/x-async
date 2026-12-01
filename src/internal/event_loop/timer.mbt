@@ -14,28 +14,28 @@
 
 ///|
 priv struct Timer {
-  timer_id : Int
+  timer_id : Int32
   expire_time : Int64
   coro : @coroutine.Coroutine
 }
 
 ///|
-let timer_id : Ref[Int] = { val: 0 }
+let timer_id : Ref[Int32] = { val: 0, }
 
 ///|
-fn Timer::new(duration : Int, coro : @coroutine.Coroutine) -> Timer {
+fn Timer::new(duration : Int32, coro : @coroutine.Coroutine) -> Timer {
   let expire_time = @time.ms_since_epoch() + duration.to_int64()
   timer_id.val += 1
-  { timer_id: timer_id.val, expire_time, coro }
+  { timer_id: timer_id.val, expire_time, coro, }
 }
 
 ///|
-impl Eq for Timer with equal(t1, t2) {
+impl Eq for Timer with fn equal(t1, t2) {
   t1.timer_id == t2.timer_id
 }
 
 ///|
-impl Compare for Timer with compare(t1, t2) {
+impl Compare for Timer with fn compare(t1, t2) {
   match t1.expire_time.compare(t2.expire_time) {
     0 => t1.timer_id.compare(t2.timer_id)
     o => o

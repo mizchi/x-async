@@ -32,7 +32,7 @@ async fn spawn(
   stderr~ : &ProcessOutput?,
   cwd~ : String?,
   context~ : String,
-) -> Int {
+) -> Int32 {
   let cmd = @os_string.encode(cmd)
   let argv = FixedArray::make(args.length() + 2, None)
   let cwd = match cwd {

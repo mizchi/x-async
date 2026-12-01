@@ -14,16 +14,16 @@
 
 ///|
 #cfg(not(platform="windows"))
-fn setup_stdio(fd : Int, context~ : String) -> IoHandle {
+fn setup_stdio(fd : Int32, context~ : String) -> IoHandle {
   let kind = @fd_util.get_fd_kind_sync(fd, context~) catch {
     err => abort("\{context}: \{err}")
   }
   let is_async = try! @fd_util.fd_is_nonblocking(fd, context~)
-  let handle = { fd, kind, is_async, events: NoEvent, read: None, write: None }
+  let handle = { fd, kind, is_async, events: NoEvent, read: None, write: None, }
   register_hook(
     init=() => {
-      guard curr_loop.val is Some(evloop)
-      guard evloop.fds.get(fd) is None
+      guard! curr_loop.val is Some(evloop)
+      guard! evloop.fds.get(fd) is None
       evloop.fds[fd] = handle
     },
     exit=() => {
@@ -36,11 +36,11 @@ fn setup_stdio(fd : Int, context~ : String) -> IoHandle {
 
 ///|
 #cfg(platform="windows")
-extern "C" fn get_std_handle(id : Int) -> @fd_util.Fd = "GetStdHandle"
+extern "C" fn get_std_handle(id : Int32) -> @fd_util.Fd = "GetStdHandle"
 
 ///|
 #cfg(platform="windows")
-fn setup_stdio(id : Int, context~ : String) -> IoHandle {
+fn setup_stdio(id : Int32, context~ : String) -> IoHandle {
   // The value comes from https://learn.microsoft.com/en-us/windows/console/getstdhandle
   let fd = get_std_handle(-10 - id)
   if !@fd_util.fd_is_valid(fd) {

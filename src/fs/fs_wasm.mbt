@@ -16,83 +16,110 @@
 
 ///|
 /// WASI fd_write - write to a file descriptor
-fn wasi_fd_write(fd : Int, iovs_ptr : Int, iovs_len : Int, nwritten_ptr : Int) -> Int = "wasi_snapshot_preview1" "fd_write"
+fn wasi_fd_write(
+  fd : Int32,
+  iovs_ptr : Int32,
+  iovs_len : Int32,
+  nwritten_ptr : Int32,
+) -> Int32 = "wasi_snapshot_preview1" "fd_write"
 
 ///|
 /// WASI fd_read - read from a file descriptor
-fn wasi_fd_read(fd : Int, iovs_ptr : Int, iovs_len : Int, nread_ptr : Int) -> Int = "wasi_snapshot_preview1" "fd_read"
+fn wasi_fd_read(
+  fd : Int32,
+  iovs_ptr : Int32,
+  iovs_len : Int32,
+  nread_ptr : Int32,
+) -> Int32 = "wasi_snapshot_preview1" "fd_read"
 
 ///|
 /// WASI fd_close - close a file descriptor
-fn wasi_fd_close(fd : Int) -> Int = "wasi_snapshot_preview1" "fd_close"
+fn wasi_fd_close(fd : Int32) -> Int32 = "wasi_snapshot_preview1" "fd_close"
 
 ///|
 /// WASI path_open - open a file
 fn wasi_path_open(
-  fd : Int,
-  dirflags : Int,
-  path_ptr : Int,
-  path_len : Int,
-  oflags : Int,
+  fd : Int32,
+  dirflags : Int32,
+  path_ptr : Int32,
+  path_len : Int32,
+  oflags : Int32,
   fs_rights_base : Int64,
   fs_rights_inheriting : Int64,
-  fdflags : Int,
-  fd_ptr : Int
-) -> Int = "wasi_snapshot_preview1" "path_open"
+  fdflags : Int32,
+  fd_ptr : Int32,
+) -> Int32 = "wasi_snapshot_preview1" "path_open"
 
 ///|
 /// WASI path_unlink_file - remove a file
-fn wasi_path_unlink_file(fd : Int, path_ptr : Int, path_len : Int) -> Int = "wasi_snapshot_preview1" "path_unlink_file"
+fn wasi_path_unlink_file(
+  fd : Int32,
+  path_ptr : Int32,
+  path_len : Int32,
+) -> Int32 = "wasi_snapshot_preview1" "path_unlink_file"
 
 ///|
 /// WASI path_create_directory - create a directory
-fn wasi_path_create_directory(fd : Int, path_ptr : Int, path_len : Int) -> Int = "wasi_snapshot_preview1" "path_create_directory"
+fn wasi_path_create_directory(
+  fd : Int32,
+  path_ptr : Int32,
+  path_len : Int32,
+) -> Int32 = "wasi_snapshot_preview1" "path_create_directory"
 
 ///|
 /// WASI path_remove_directory - remove a directory
-fn wasi_path_remove_directory(fd : Int, path_ptr : Int, path_len : Int) -> Int = "wasi_snapshot_preview1" "path_remove_directory"
-
-///|
-/// WASI fd_readdir - read directory entries
-fn wasi_fd_readdir(fd : Int, buf_ptr : Int, buf_len : Int, cookie : Int64, bufused_ptr : Int) -> Int = "wasi_snapshot_preview1" "fd_readdir"
-
-///|
-/// WASI fd_filestat_get - get file stats
-fn wasi_fd_filestat_get(fd : Int, buf_ptr : Int) -> Int = "wasi_snapshot_preview1" "fd_filestat_get"
+fn wasi_path_remove_directory(
+  fd : Int32,
+  path_ptr : Int32,
+  path_len : Int32,
+) -> Int32 = "wasi_snapshot_preview1" "path_remove_directory"
 
 // Memory helpers
+
 ///|
-extern "wasm" fn wasm_memory_ptr(arr : FixedArray[Byte]) -> Int =
+#owned(arr)
+extern "wasm" fn wasm_memory_ptr(arr : FixedArray[Byte]) -> Int32 =
   #|(func (param i32) (result i32) local.get 0 i32.const 8 i32.add)
 
 ///|
-extern "wasm" fn wasm_i32_store(ptr : Int, val : Int) -> Unit =
+extern "wasm" fn wasm_i32_store(ptr : Int32, val : Int32) -> Unit =
   #|(func (param i32) (param i32) local.get 0 local.get 1 i32.store)
 
 ///|
-extern "wasm" fn wasm_i32_load(ptr : Int) -> Int =
+extern "wasm" fn wasm_i32_load(ptr : Int32) -> Int32 =
   #|(func (param i32) (result i32) local.get 0 i32.load)
 
 // WASI constants
+
+///|
 let wasi_right_fd_read : Int64 = 2L
+
+///|
 let wasi_right_fd_write : Int64 = 64L
-let wasi_oflags_creat : Int = 1
-let wasi_oflags_trunc : Int = 8
-let wasi_fdflags_append : Int = 1
-let wasi_preopentype_dir : Int = 0
+
+///|
+let wasi_oflags_creat : Int32 = 1
+
+///|
+let wasi_oflags_trunc : Int32 = 8
+
+///|
+let wasi_fdflags_append : Int32 = 1
 
 // Preopen fd (usually 3 for first mounted directory)
-let preopen_fd : Int = 3
+
+///|
+let preopen_fd : Int32 = 3
 
 ///|
 /// File handle for WASM
 pub struct File {
-  fd : Int
+  fd : Int32
   kind : FileKind
 }
 
 ///|
-pub fn File::fd(self : File) -> Int {
+pub fn File::fd(self : File) -> Int32 {
   self.fd
 }
 
@@ -111,12 +138,12 @@ pub fn File::close(self : File) -> Unit {
 pub fn open(
   path : String,
   mode~ : Mode,
-  _sync? : SyncMode = NoSync,
-  append? : Bool = false,
-  create? : Int,
-  truncate? : Bool = false
+  _sync~ : SyncMode = NoSync,
+  append~ : Bool = false,
+  create? : Int32,
+  truncate~ : Bool = false,
 ) -> File raise {
-  let path_bytes = @encoding/utf8.encode(path)
+  let path_bytes = @utf8.encode(path)
   let path_ptr = wasm_memory_ptr(path_bytes.to_fixedarray())
   let path_len = path_bytes.length()
 
@@ -150,15 +177,9 @@ pub fn open(
   let fd_ptr = wasm_memory_ptr(fd_buf)
 
   let err = wasi_path_open(
-    preopen_fd,
-    0, // dirflags
-    path_ptr,
-    path_len,
-    oflags,
-    rights_base,
-    rights_base, // inheriting
-    fdflags,
-    fd_ptr
+    preopen_fd, 0, // dirflags
+     path_ptr, path_len, oflags, rights_base, rights_base, // inheriting
+     fdflags, fd_ptr,
   )
 
   if err != 0 {
@@ -166,19 +187,28 @@ pub fn open(
   }
 
   let fd = wasm_i32_load(fd_ptr)
-  { fd, kind: Regular }
+  { fd, kind: Regular, }
 }
 
 ///|
 /// Create a new file
-pub fn create(path : String, permission~ : Int, _sync? : SyncMode = NoSync) -> File raise {
+pub fn create(
+  path : String,
+  permission~ : Int32,
+  _sync~ : SyncMode = NoSync,
+) -> File raise {
   ignore(permission)
   open(path, mode=WriteOnly, create=0o644, truncate=true)
 }
 
 ///|
 /// Read from a file
-pub fn File::read(self : File, buf : FixedArray[Byte], offset? : Int = 0, max_len? : Int = buf.length() - offset) -> Int raise {
+pub fn File::read(
+  self : File,
+  buf : FixedArray[Byte],
+  offset~ : Int32 = 0,
+  max_len~ : Int32 = buf.length() - offset,
+) -> Int32 raise {
   let iov = FixedArray::make(8, b'\x00')
   let iov_ptr = wasm_memory_ptr(iov)
   let buf_ptr = wasm_memory_ptr(buf) + offset
@@ -259,12 +289,12 @@ pub fn read_file(path : String) -> Bytes raise {
 pub fn write_file(
   path : String,
   content : Bytes,
-  _sync? : SyncMode = Data,
-  _append? : Bool = false,
-  create~ : Int = 0o644,
-  truncate~ : Bool = true
+  _sync~ : SyncMode = Data,
+  _append~ : Bool = false,
+  create~ : Int32 = 0o644,
+  truncate~ : Bool = true,
 ) -> Unit raise {
-  let file = open(path, mode=WriteOnly, create=create, truncate=truncate)
+  let file = open(path, mode=WriteOnly, create~, truncate~)
   file.write(content)
   file.close()
 }
@@ -272,7 +302,7 @@ pub fn write_file(
 ///|
 /// Remove a file
 pub fn remove(path : String) -> Unit raise {
-  let path_bytes = @encoding/utf8.encode(path)
+  let path_bytes = @utf8.encode(path)
   let path_ptr = wasm_memory_ptr(path_bytes.to_fixedarray())
   let path_len = path_bytes.length()
 
@@ -284,9 +314,9 @@ pub fn remove(path : String) -> Unit raise {
 
 ///|
 /// Create a directory
-pub fn mkdir(path : String, permission~ : Int = 0o755) -> Unit raise {
+pub fn mkdir(path : String, permission~ : Int32 = 0o755) -> Unit raise {
   ignore(permission)
-  let path_bytes = @encoding/utf8.encode(path)
+  let path_bytes = @utf8.encode(path)
   let path_ptr = wasm_memory_ptr(path_bytes.to_fixedarray())
   let path_len = path_bytes.length()
 
@@ -299,7 +329,7 @@ pub fn mkdir(path : String, permission~ : Int = 0o755) -> Unit raise {
 ///|
 /// Remove a directory
 pub fn rmdir(path : String) -> Unit raise {
-  let path_bytes = @encoding/utf8.encode(path)
+  let path_bytes = @utf8.encode(path)
   let path_ptr = wasm_memory_ptr(path_bytes.to_fixedarray())
   let path_len = path_bytes.length()
 
@@ -324,12 +354,12 @@ pub fn exists(path : String) -> Bool {
 ///|
 /// WASI error type
 pub(all) suberror WasiError {
-  WasiError(Int)
+  WasiError(Int32)
 }
 
 ///|
 pub fn WasiError::to_string(self : WasiError) -> String {
   match self {
-    WasiError(code) => "WasiError(" + code.to_string() + ")"
+    WasiError(code) => "WasiError(" + Show::to_string(code) + ")"
   }
 }

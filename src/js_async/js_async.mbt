@@ -46,7 +46,7 @@ suberror JsError {
 }
 
 ///|
-pub impl Show for JsError with output(self, logger) {
+pub impl Show for JsError with fn output(self, logger) {
   let JsError(value) = self
   logger.write_string(value.to_string())
 }
@@ -100,6 +100,13 @@ extern "js" fn JsValue::new_promise(
   #| (f) => new Promise(f)
 
 ///|
+priv struct PromiseWaiter[X] {
+  mut coro : @coroutine.Coroutine?
+  mut ret : X?
+  mut err : Error?
+}
+
+///|
 /// Wait for a JavaScript promise to resolve and return the fulfilled value,
 /// or raise an error if the promise is rejected.
 ///
@@ -113,17 +120,12 @@ pub async fn[X] Promise::wait(
   promise : Promise[X],
   abort_controller? : AbortController,
 ) -> X {
-  struct Waiter {
-    mut coro : @coroutine.Coroutine?
-    mut ret : X?
-    mut err : Error?
-  }
-  let waiter = {
+  let waiter : PromiseWaiter[X] = {
     coro: Some(@coroutine.current_coroutine()),
     ret: None,
     err: None,
   }
-  fn resolve(value : JsValue) {
+  fn resolve(value : JsValue) -> Unit {
     waiter.ret = Some(value.cast())
     if waiter.coro is Some(coro) {
       coro.wake()
@@ -131,7 +133,7 @@ pub async fn[X] Promise::wait(
     }
   }
 
-  fn reject(err) {
+  fn reject(err : JsValue) -> Unit {
     waiter.err = Some(JsError(err))
     if waiter.coro is Some(coro) {
       coro.wake()
@@ -144,12 +146,8 @@ pub async fn[X] Promise::wait(
     waiter.coro = None
   }
   if abort_controller is Some(controller) {
-    @coroutine.suspend() catch {
-      err => {
-        controller.abort()
-        raise err
-      }
-    }
+    errdefer controller.abort()
+    @coroutine.suspend()
   } else {
     @coroutine.protect_from_cancel(@coroutine.suspend)
   }
@@ -197,12 +195,14 @@ pub fn[X] Promise::from_async(
   abort_signal? : AbortSignal,
 ) -> Promise[X] {
   JsValue::new_promise((resolve, reject) => {
-    let coro = @coroutine.spawn(() => try f() catch {
-      @coroutine.Cancelled if @coroutine.is_being_cancelled() =>
-        reject(JsValue::abort_error())
-      err => reject(JsValue::make(err.to_string()))
-    } noraise {
-      ret => resolve(JsValue::make(ret))
+    let coro = @coroutine.spawn(() => {
+      try f() catch {
+        @coroutine.Cancelled if @coroutine.is_being_cancelled() =>
+          reject(JsValue::abort_error())
+        err => reject(JsValue::make(err.to_string()))
+      } noraise {
+        ret => resolve(JsValue::make(ret))
+      }
     })
     if abort_signal is Some(signal) {
       signal.on_abort(() => coro.cancel())

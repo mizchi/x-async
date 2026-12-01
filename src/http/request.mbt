@@ -13,13 +13,15 @@
 // limitations under the License.
 
 ///|
+#warnings("-deprecated_syntax")
+#derive(Show, Debug, Eq, Compare, Hash, ToJson)
 pub(all) enum Protocol {
   Http
   Https
-} derive(Show, Eq, Compare, Hash, ToJson)
+}
 
 ///|
-pub fn Protocol::default_port(p : Protocol) -> Int {
+pub fn Protocol::default_port(p : Protocol) -> Int32 {
   match p {
     Http => 80
     Https => 443
@@ -27,39 +29,48 @@ pub fn Protocol::default_port(p : Protocol) -> Int {
 }
 
 ///|
+#warnings("-deprecated_syntax")
+#derive(Show, ToJson)
 pub suberror URIParseError {
   InvalidFormat
   UnsupportedProtocol(String)
-} derive(Show, ToJson)
+}
 
 ///|
 fn resolve_url(
   uri : String,
-  port? : Int,
-) -> (Protocol, Int, String, String) raise {
+  port? : Int32,
+) -> (Protocol, Int32, String, String) raise {
   guard uri.find("://") is Some(protocol_len) else { raise InvalidFormat }
   let protocol = match uri[:protocol_len] {
     "http" => Http
     "https" => Https
-    protocol => raise UnsupportedProtocol(protocol.to_string())
+    protocol => raise UnsupportedProtocol(protocol.to_owned())
   }
   let uri = uri[protocol_len + 3:]
   let (host, path) = if uri.find("/") is Some(i) {
-    (uri[:i].to_string(), uri[i:].to_string())
+    (uri[:i].to_owned(), uri[i:].to_owned())
   } else {
-    (uri.to_string(), "/")
+    (uri.to_owned(), "/")
   }
   let (host, port) = match port {
     Some(port) => (host, port)
     None =>
-      if host lexmatch? (host, ":" ("[0-9]+" as port_str)) {
-        let port = @strconv.parse_int(port_str) catch {
-          _ => raise InvalidFormat
+      match host.rev_find(":") {
+        Some(separator) => {
+          let port_suffix = host[separator + 1:]
+          if port_suffix.is_empty() ||
+            !port_suffix.iter().all(ch => ch >= '0' && ch <= '9') {
+            (host, protocol.default_port())
+          } else {
+            let port = @string.parse_int(port_suffix, radix=10) catch {
+              _ => raise InvalidFormat
+            }
+            guard port is (1..<65536) else { raise InvalidFormat }
+            (host[:separator].to_owned(), port)
+          }
         }
-        guard port is (1..<65536) else { raise InvalidFormat }
-        (host.to_string(), port)
-      } else {
-        (host, protocol.default_port())
+        None => (host, protocol.default_port())
       }
   }
   let path = if path == "" { "/" } else { path }
@@ -72,13 +83,14 @@ async fn perform_request(
   meth : RequestMethod,
   headers : Map[String, String],
   body : &@io.Data,
-  port? : Int,
+  port? : Int32,
   proxy? : Client,
 ) -> (Response, &@io.Data) {
   let (protocol, port, host, path) = resolve_url(uri, port?)
   let client = Client::connect(host, headers~, protocol~, port~, proxy?)
   defer client.close()
-  client..request(meth, path)..write(body)
+  client.request(meth, path)
+  client.write(body)
   let response = client.end_request()
   (response, client.read_all())
 }
@@ -95,9 +107,9 @@ async fn perform_request(
 #callsite(migration(port, fill=false, msg="specify the port in URI instead"))
 pub async fn get(
   uri : String,
-  headers? : Map[String, String] = {},
-  port? : Int,
-  body? : &@io.Data = b"",
+  headers~ : Map[String, String] = {},
+  port? : Int32,
+  body~ : &@io.Data = b"",
   proxy? : Client,
 ) -> (Response, &@io.Data) {
   perform_request(uri, Get, headers, body, port?, proxy?)
@@ -109,8 +121,8 @@ pub async fn get(
 pub async fn put(
   uri : String,
   content : &@io.Data,
-  headers? : Map[String, String] = {},
-  port? : Int,
+  headers~ : Map[String, String] = {},
+  port? : Int32,
   proxy? : Client,
 ) -> (Response, &@io.Data) {
   perform_request(uri, Put, headers, content, port?, proxy?)
@@ -122,8 +134,8 @@ pub async fn put(
 pub async fn post(
   uri : String,
   content : &@io.Data,
-  headers? : Map[String, String] = {},
-  port? : Int,
+  headers~ : Map[String, String] = {},
+  port? : Int32,
   proxy? : Client,
 ) -> (Response, &@io.Data) {
   perform_request(uri, Post, headers, content, port?, proxy?)
@@ -142,23 +154,18 @@ pub async fn post(
 #callsite(migration(port, fill=false, msg="specify the port in URI instead"))
 pub async fn get_stream(
   uri : String,
-  headers? : Map[String, String] = {},
-  port? : Int,
-  body? : &@io.Data = b"",
+  headers~ : Map[String, String] = {},
+  port? : Int32,
+  body~ : &@io.Data = b"",
   proxy? : Client,
 ) -> (Response, Client) {
   let (protocol, port, host, path) = resolve_url(uri, port?)
   let client = Client::connect(host, headers~, protocol~, port~, proxy?)
-  try {
-    client..request(Get, path)..write(body)
-    let response = client.end_request()
-    (response, client)
-  } catch {
-    err => {
-      client.close()
-      raise err
-    }
-  }
+  errdefer client.close()
+  client.request(Get, path)
+  client.write(body)
+  let response = client.end_request()
+  (response, client)
 }
 
 ///|
@@ -177,20 +184,15 @@ pub async fn get_stream(
 #callsite(migration(port, fill=false, msg="specify the port in URI instead"))
 pub async fn put_stream(
   uri : String,
-  headers? : Map[String, String] = {},
-  port? : Int,
+  headers~ : Map[String, String] = {},
+  port? : Int32,
   proxy? : Client,
 ) -> Client {
   let (protocol, port, host, path) = resolve_url(uri, port?)
   let client = Client::connect(host, headers~, protocol~, port~, proxy?)
-  try client.request(Put, path) catch {
-    err => {
-      client.close()
-      raise err
-    }
-  } noraise {
-    _ => client
-  }
+  errdefer client.close()
+  client.request(Put, path)
+  client
 }
 
 ///|
@@ -209,18 +211,13 @@ pub async fn put_stream(
 #callsite(migration(port, fill=false, msg="specify the port in URI instead"))
 pub async fn post_stream(
   uri : String,
-  headers? : Map[String, String] = {},
-  port? : Int,
+  headers~ : Map[String, String] = {},
+  port? : Int32,
   proxy? : Client,
 ) -> Client {
   let (protocol, port, host, path) = resolve_url(uri, port?)
   let client = Client::connect(host, headers~, protocol~, port~, proxy?)
-  try client.request(Post, path) catch {
-    err => {
-      client.close()
-      raise err
-    }
-  } noraise {
-    _ => client
-  }
+  errdefer client.close()
+  client.request(Post, path)
+  client
 }

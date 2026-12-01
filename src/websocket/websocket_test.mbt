@@ -28,12 +28,16 @@ async test "websocket basic" {
       let msg_content = msg.read_all().text()
       inspect(msg.kind, content="Binary")
       inspect(msg_content, content="abcd")
-      ws..start_message(msg.kind)..write(msg_content)..end_message()
+      ws.start_message(msg.kind)
+      ws.write(msg_content)
+      ws.end_message()
       let msg = ws.recv()
       let msg_content = msg.read_all().text()
       inspect(msg.kind, content="Text")
       inspect(msg_content, content="abcd")
-      ws..start_message(msg.kind)..write(msg_content)..end_message()
+      ws.start_message(msg.kind)
+      ws.write(msg_content)
+      ws.end_message()
       try ws.recv() catch {
         err => inspect(err, content="ConnectionClosed(Normal, None)")
       } noraise {
@@ -42,7 +46,7 @@ async test "websocket basic" {
     })
     let client = @websocket.connect("ws://localhost:\{addr.port()}")
     defer client.close()
-    client.send_binary("abcd")
+    client.send_binary(b"abcd")
     let msg = client.recv()
     inspect(msg.kind, content="Binary")
     inspect(msg.read_all().text(), content="abcd")
@@ -68,11 +72,11 @@ async test "single frame multiple read" {
       defer ws.close()
       let msg = ws.recv()
       inspect(msg.kind, content="Text")
-      @json.inspect(msg.read_all().text(), content="abc")
+      @json.json_inspect(msg.read_all().text(), content="abc")
       let msg = ws.recv()
       inspect(msg.kind, content="Text")
-      @json.inspect(msg.read_exactly(2), content="ab")
-      @json.inspect(msg.read_exactly(2), content="cd")
+      @json.json_inspect(msg.read_exactly(2), content="ab")
+      @json.json_inspect(msg.read_exactly(2), content="cd")
     })
     let client = @websocket.connect("ws://localhost:\{addr.port()}")
     defer client.close()
@@ -125,29 +129,30 @@ async test "write buffering" {
       let request = conn.read_request()
       let ws = @websocket.from_http_server(request, conn)
       defer ws.close()
-      for {
+      while true {
         let msg = ws.recv() catch {
           @websocket.ConnectionClosed(_) => break
           err => raise err
         }
         log.push("server received new message: \{msg.kind}")
         while msg.read_some() is Some(chunk) {
-          let chunk = @encoding/utf8.decode(chunk)
+          let chunk = @utf8.decode(chunk)
           log.push("server received: \{chunk}")
         }
       }
     })
     let client = @websocket.connect("ws://localhost:\{addr.port()}")
     defer client.close()
-    client..start_message(Text)..write("ab")
+    client.start_message(Text)
+    client.write("ab")
     @async.sleep(100)
     // due to buffering, this message will not be sent directly
-    client..write("cd")..end_message()
-
+    client.write("cd")
+    client.end_message()
     // close the channel
     client.send_close()
   })
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "server received new message: Text", "server received: abcd",
   ])
 }
@@ -179,7 +184,7 @@ async test "large message" {
     client.start_message(Binary)
     let chunk = Bytes::makei(1500, i => (i % 0x100).to_byte())
     let mut checksum = 0
-    for i in 0..<20 {
+    for _ in 0..<20 {
       for byte in chunk {
         checksum += byte.to_int()
       }

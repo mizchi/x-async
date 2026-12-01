@@ -44,19 +44,15 @@ pub fn pipe() -> (PipeRead, PipeWrite) raise {
     write_end_is_async=true,
     context~,
   )
-  try {
-    let r = {
-      io: @event_loop.IoHandle::from_fd(r, kind=Pipe),
-      read_buf: @io.ReaderBuffer::new(),
-    }
-    (r, PipeWrite(@event_loop.IoHandle::from_fd(w, kind=Pipe)))
-  } catch {
-    err => {
-      @fd_util.close(r, kind=Pipe, context~)
-      @fd_util.close(w, kind=Pipe, context~)
-      raise err
-    }
+  errdefer {
+    @fd_util.close(r, kind=Pipe, context~)
+    @fd_util.close(w, kind=Pipe, context~)
   }
+  let r = {
+    io: @event_loop.IoHandle::from_fd(r, kind=Pipe),
+    read_buf: @io.ReaderBuffer::new(),
+  }
+  (r, PipeWrite(@event_loop.IoHandle::from_fd(w, kind=Pipe)))
 }
 
 ///|
@@ -79,17 +75,41 @@ pub fn PipeWrite::close(self : PipeWrite) -> Unit {
 /// At most one task can read from a pipe at any time.
 /// To allow multiple reader,
 /// use a worker task for reading and use `@async.Queue` to distribute the data.
-pub impl @io.Reader for PipeRead with _direct_read(self, buf, offset~, max_len~) {
+pub impl @io.Reader for PipeRead with fn _direct_read(
+  self,
+  buf,
+  offset~,
+  max_len~,
+) {
   self.io.read(buf, offset~, len=max_len, context="@pipe.PipeRead::read()")
 }
 
 ///|
-pub impl @io.Reader for PipeRead with _get_internal_buffer(self) {
+pub impl @io.Reader for PipeRead with fn _get_internal_buffer(self) {
   self.read_buf
 }
 
 ///|
-pub impl @io.Writer for PipeWrite with write_once(self, buf, offset~, len~) {
+pub impl @io.Writer for PipeWrite with fn write_once(self, buf, offset~, len~) {
   let PipeWrite(io) = self
   io.write(buf, offset~, len~, context="@pipe.PipeRead::write()")
+}
+
+///|
+pub extend PipeRead with @io.Reader::{
+  read,
+  drop,
+  read_all,
+  read_some,
+  read_until,
+  read_exactly,
+}
+
+///|
+#warnings("-deprecated")
+pub extend PipeWrite with @io.Writer::{
+  write,
+  write_once,
+  write_reader,
+  write_string,
 }

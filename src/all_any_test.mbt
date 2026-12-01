@@ -16,18 +16,18 @@
 async test "all basic" {
   let start = @async.now()
   let results = @async.all([
-    fn() {
+    async fn() {
       @async.sleep(400)
       1
     },
-    fn() {
+    async fn() {
       @async.sleep(200)
       2
     },
     fn() { 3 },
   ])
   let duration = (@async.now() - start).to_int()
-  @json.inspect(results, content=[1, 2, 3])
+  @json.json_inspect(results, content=[1, 2, 3])
   inspect((duration + 50) / 200, content="2")
 }
 
@@ -35,12 +35,12 @@ async test "all basic" {
 async test "all preserves order" {
   let log = []
   let results = @async.all([
-    fn() {
+    async fn() {
       @async.sleep(300)
       log.push("task 0")
       0
     },
-    fn() {
+    async fn() {
       @async.sleep(100)
       log.push("task 1")
       1
@@ -50,8 +50,8 @@ async test "all preserves order" {
       2
     },
   ])
-  @json.inspect(log, content=["task 2", "task 1", "task 0"])
-  @json.inspect(results, content=[0, 1, 2])
+  @json.json_inspect(log, content=["task 2", "task 1", "task 0"])
+  @json.json_inspect(results, content=[0, 1, 2])
 }
 
 ///|
@@ -59,19 +59,19 @@ async test "all with max_concurrent" {
   let log = []
   let result = @async.all(
     [
-      fn() {
+      async fn() {
         log.push("task #1 started")
         defer log.push("task #1 completed")
         @async.sleep(200)
         0
       },
-      fn() {
+      async fn() {
         log.push("task #2 started")
         defer log.push("task #2 completed")
         @async.sleep(100)
         1
       },
-      fn() {
+      async fn() {
         log.push("task #3 started")
         defer log.push("task #3 completed")
         @async.sleep(200)
@@ -80,8 +80,8 @@ async test "all with max_concurrent" {
     ],
     max_concurrent=2,
   )
-  @json.inspect(result, content=[0, 1, 2])
-  @json.inspect(log, content=[
+  @json.json_inspect(result, content=[0, 1, 2])
+  @json.json_inspect(log, content=[
     "task #1 started", "task #2 started", "task #2 completed", "task #3 started",
     "task #1 completed", "task #3 completed",
   ])
@@ -89,49 +89,55 @@ async test "all with max_concurrent" {
 
 ///|
 async test "all empty" {
-  let results : Array[Int] = @async.all([])
-  @json.inspect(results, content=[])
+  let results : Array[Int32] = @async.all([])
+  @json.json_inspect(results, content=[])
 }
 
 ///|
 async test "all single task" {
   let result = @async.all([fn() { 42 }])
-  @json.inspect(result, content=[42])
+  @json.json_inspect(result, content=[42])
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "all failure propagates" {
   let log = []
-  let result = try? @async.all([
-    fn() {
-      @async.sleep(100)
-      log.push("task #1 completed")
-    },
-    fn() {
-      @async.sleep(200)
-      log.push("task #2 failing")
-      raise Failure::Failure("Err")
-    },
-    fn() {
-      @async.sleep(300) catch {
-        err => {
-          log.push("task #3 cancelled with \{err}")
-          raise err
+  let result = Ok(
+    @async.all([
+      async fn() {
+        @async.sleep(100)
+        log.push("task #1 completed")
+      },
+      async fn() {
+        @async.sleep(200)
+        log.push("task #2 failing")
+        raise Failure::Failure("Err")
+      },
+      async fn() {
+        @async.sleep(300) catch {
+          err => {
+            log.push("task #3 cancelled with \{err}")
+            raise err
+          }
         }
-      }
-      log.push("task #3 completed")
-    },
-  ])
-  @json.inspect(result, content={ "Err": ["Failure", "Err"] })
-  @json.inspect(log, content=[
+        log.push("task #3 completed")
+      },
+    ]),
+  ) catch {
+    error => Err(error)
+  }
+  @json.json_inspect(result, content={ "Err": ["Failure", "Err"] })
+  @json.json_inspect(log, content=[
     "task #1 completed", "task #2 failing", "task #3 cancelled with Cancelled",
   ])
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "all cancelled" {
   let log = []
-  async fn task(idx : Int, sleep_time : Int) -> Int {
+  async fn task(idx : Int32, sleep_time : Int32) -> Int32 {
     @async.sleep(sleep_time) catch {
       err => {
         log.push("task #\{idx} cancelled with \{err}")
@@ -142,12 +148,11 @@ async test "all cancelled" {
     idx
   }
 
-  let result = @async.with_timeout_opt(300, () => @async.all([
-    () => task(1, 450),
-    () => task(2, 150),
-  ]))
-  inspect(result, content="None")
-  @json.inspect(log, content=[
+  let result = @async.with_timeout_opt(300, () => {
+    @async.all([() => task(1, 450), () => task(2, 150)])
+  })
+  @debug.debug_inspect(result, content="None")
+  @json.json_inspect(log, content=[
     "task #2 completed", "task #1 cancelled with Cancelled",
   ])
 }
@@ -156,28 +161,29 @@ async test "all cancelled" {
 async test "any basic" {
   let start = @async.now()
   let result = @async.any([
-    fn() {
+    async fn() {
       @async.sleep(600)
       1
     },
-    fn() {
+    async fn() {
       @async.sleep(200)
       2
     },
-    fn() {
+    async fn() {
       @async.sleep(400)
       3
     },
   ])
   let duration = (@async.now() - start).to_int()
-  @json.inspect(result, content=2)
+  @json.json_inspect(result, content=2)
   inspect((duration + 50) / 200, content="1")
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "any returns first success" {
   let log = []
-  async fn task(idx : Int, sleep_time : Int) -> Int {
+  async fn task(idx : Int32, sleep_time : Int32) -> Int32 {
     @async.sleep(sleep_time) catch {
       err => {
         log.push("task #\{idx} cancelled with \{err}")
@@ -193,32 +199,37 @@ async test "any returns first success" {
     () => task(2, 200),
     () => task(3, 400),
   ])
-  @json.inspect(result, content=2)
-  @json.inspect(log, content=[
+  @json.json_inspect(result, content=2)
+  @json.json_inspect(log, content=[
     "task #2 completed", "task #1 cancelled with Cancelled", "task #3 cancelled with Cancelled",
   ])
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "any failure without allow_failure" {
   let log = []
-  let result = try? @async.any([
-    fn() {
-      @async.sleep(300) catch {
-        err => {
-          log.push("task #1 cancelled with \{err}")
-          raise err
+  let result = Ok(
+    @async.any([
+      async fn() {
+        @async.sleep(300) catch {
+          err => {
+            log.push("task #1 cancelled with \{err}")
+            raise err
+          }
         }
-      }
-      log.push("task #1 completed")
-    },
-    fn() {
-      @async.sleep(150)
-      raise Failure::Failure("Err")
-    },
-  ])
-  @json.inspect(result, content={ "Err": ["Failure", "Err"] })
-  @json.inspect(log, content=["task #1 cancelled with Cancelled"])
+        log.push("task #1 completed")
+      },
+      async fn() {
+        @async.sleep(150)
+        raise Failure::Failure("Err")
+      },
+    ]),
+  ) catch {
+    error => Err(error)
+  }
+  @json.json_inspect(result, content={ "Err": ["Failure", "Err"] })
+  @json.json_inspect(log, content=["task #1 cancelled with Cancelled"])
 }
 
 ///|
@@ -226,17 +237,17 @@ async test "any with allow_failure" {
   let log = []
   let result = @async.any(
     [
-      fn() {
+      async fn() {
         @async.sleep(300)
         log.push("task #1 failing")
         raise Err
       },
-      fn() {
+      async fn() {
         @async.sleep(150)
         log.push("task #2 failing")
         raise Failure::Failure("fail")
       },
-      fn() {
+      async fn() {
         @async.sleep(450)
         log.push("task #3 completed")
         2
@@ -244,53 +255,66 @@ async test "any with allow_failure" {
     ],
     allow_failure=true,
   )
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "task #2 failing", "task #1 failing", "task #3 completed",
   ])
-  @json.inspect(result, content=2)
+  @json.json_inspect(result, content=2)
 }
 
 ///|
 async test "any with allow_failure all fail" {
   let log = []
-  let result = try? @async.any(
-    [
-      fn() -> Int {
-        @async.sleep(300)
-        log.push("task #1 failing")
-        raise Err
-      },
-      fn() {
-        @async.sleep(150)
-        log.push("task #2 failing")
-        raise Failure::Failure("fail")
-      },
-    ],
-    allow_failure=true,
+  let result = Ok(
+    @async.any(
+      [
+        async fn() -> Int32 {
+          @async.sleep(300)
+          log.push("task #1 failing")
+          raise Err
+        },
+        async fn() {
+          @async.sleep(150)
+          log.push("task #2 failing")
+          raise Failure::Failure("fail")
+        },
+      ],
+      allow_failure=true,
+    ),
+  ) catch {
+    error => Err(error)
+  }
+  @json.json_inspect(log, content=["task #2 failing", "task #1 failing"])
+  @debug.debug_inspect(
+    result,
+    content=(
+      #|Err(<moonbitlang/async_blackbox_test.Err.Err: ...>)
+    ),
   )
-  @json.inspect(log, content=["task #2 failing", "task #1 failing"])
-  inspect(result, content="Err(Err)")
 }
 
 ///|
 async test "any single task" {
   let result = @async.any([fn() { 42 }])
-  @json.inspect(result, content=42)
+  @json.json_inspect(result, content=42)
 }
 
 ///|
 async test "any empty fails" {
-  @json.inspect(try? (@async.any([]) : Unit), content={
-    "Err": [
-      "Failure", "all_any_test.mbt:283:23-283:37@moonbitlang/async_blackbox_test FAILED: no tasks provided to any()",
-    ],
-  })
+  let message : String = try {
+    let _ : Unit = @async.any([])
+    ""
+  } catch {
+    Failure(message) => message
+    error => raise error
+  }
+  assert_true(message.has_suffix("FAILED: no tasks provided to any()"))
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "any cancelled" {
   let log = []
-  async fn task(idx : Int, sleep_time : Int) -> Int {
+  async fn task(idx : Int32, sleep_time : Int32) -> Int32 {
     @async.sleep(sleep_time) catch {
       err => {
         log.push("task #\{idx} cancelled with \{err}")
@@ -301,12 +325,11 @@ async test "any cancelled" {
     idx
   }
 
-  let result = @async.with_timeout_opt(200, () => @async.any([
-    () => task(1, 400),
-    () => task(2, 400),
-  ]))
-  inspect(result, content="None")
-  @json.inspect(log, content=[
+  let result = @async.with_timeout_opt(200, () => {
+    @async.any([() => task(1, 400), () => task(2, 400)])
+  })
+  @debug.debug_inspect(result, content="None")
+  @json.json_inspect(log, content=[
     "task #1 cancelled with Cancelled", "task #2 cancelled with Cancelled",
   ])
 }

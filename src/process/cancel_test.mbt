@@ -16,17 +16,17 @@
 ///|
 async test "cancel process" {
   let test_prog = sleep_prog.wait()
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = @process.read_from_process()
-    let task = root.spawn(allow_failure=true, fn() {
+    let task = root.spawn(allow_failure=true, async fn() {
       defer log.write_string("process terminates\n")
       @process.run(test_prog, ["10000"], stdout=w)
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer r.close()
       while r.read_some() is Some(data) {
-        let data = @encoding/utf8.decode(data).replace_all(old="\r\n", new="\n")
+        let data = @utf8.decode(data).replace_all(old="\r\n", new="\n")
         log.write_string("from process: \{data}")
       }
     })
@@ -48,9 +48,9 @@ async test "cancel process" {
 ///|
 async test "cancel process timeout" {
   let test_prog = sleep_prog.wait()
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = @process.read_from_process()
-    let task = root.spawn(allow_failure=true, fn() {
+    let task = root.spawn(allow_failure=true, async fn() {
       @process.run(
         test_prog,
         ["-swallow-cancel-signal", "10000"],
@@ -60,8 +60,8 @@ async test "cancel process timeout" {
     })
     let t_receive_graceful_termination = root.spawn(() => {
       defer r.close()
-      guard r.read_some() is Some(data)
-      let data = @encoding/utf8.decode(data).trim_end(chars="\r\n")
+      guard! r.read_some() is Some(data)
+      let data = @utf8.decode(data).trim_end(chars="\r\n")
       let t = @async.now()
       inspect(data, content="received termination signal")
       t
@@ -69,7 +69,14 @@ async test "cancel process timeout" {
     @async.sleep(500)
     let t_cancel = @async.now()
     task.cancel()
-    inspect(try? task.wait(), content="Err(Cancelled)")
+    @debug.debug_inspect(
+      Ok(task.wait()) catch {
+        error => Err(error)
+      },
+      content=(
+        #|Err(<moonbitlang/async/internal/coroutine.Cancelled.Cancelled: ...>)
+      ),
+    )
     let t_process_terminates = @async.now()
     let t1 = t_receive_graceful_termination.wait() - t_cancel
     let t2 = t_process_terminates - t_cancel
@@ -81,9 +88,9 @@ async test "cancel process timeout" {
 ///|
 async test "cancel process hard" {
   let test_prog = sleep_prog.wait()
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = @process.read_from_process()
-    let task = root.spawn(allow_failure=true, fn() {
+    let task = root.spawn(allow_failure=true, async fn() {
       @process.run(
         test_prog,
         ["10000"],
@@ -98,7 +105,14 @@ async test "cancel process hard" {
     @async.sleep(500)
     let t0 = @async.now()
     task.cancel()
-    inspect(try? task.wait(), content="Err(Cancelled)")
+    @debug.debug_inspect(
+      Ok(task.wait()) catch {
+        error => Err(error)
+      },
+      content=(
+        #|Err(<moonbitlang/async/internal/coroutine.Cancelled.Cancelled: ...>)
+      ),
+    )
     let t1 = @async.now()
     inspect((t1 - t0) / 250, content="0")
   })
@@ -106,10 +120,10 @@ async test "cancel process hard" {
 
 ///|
 async test "orphan process" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = @process.read_from_process()
-    let task = root.spawn(allow_failure=true, fn() {
+    let task = root.spawn(allow_failure=true, async fn() {
       defer log.write_string("process terminates\n")
       let pid = @process.spawn_orphan(
         shell,
@@ -119,7 +133,7 @@ async test "orphan process" {
       @process.wait_pid(pid)
     })
     defer r.close()
-    inspect(@encoding/utf8.decode(r.read_exactly(5)), content="first")
+    inspect(@utf8.decode(r.read_exactly(5)), content="first")
     task.cancel()
     log.write_string("cancelling task running process\n")
     inspect(r.read_all().text(), content="second")

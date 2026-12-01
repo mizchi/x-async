@@ -14,71 +14,89 @@
 
 ///|
 async test "return_immediately basic" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(fn() {
-        @async.sleep(200)
-        root.return_immediately(())
-      })
-      root.spawn_bg(fn() {
-        @async.sleep(300)
-        log.write_string("task finished\n")
-      })
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(fn(root) {
+          root.spawn_bg(async fn() {
+            @async.sleep(200)
+            root.return_immediately(())
+          })
+          root.spawn_bg(async fn() {
+            @async.sleep(300)
+            log.write_string("task finished\n")
+          })
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(log.to_string(), content="Ok(())")
 }
 
 ///|
 async test "return_immediately nested" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(fn() {
-        @async.sleep(300)
-        log.write_string("outer task finished\n")
-      })
-      @async.with_task_group(fn(group) {
-        group.spawn_bg(fn() {
-          @async.sleep(200)
-          root.return_immediately(())
-        })
-        group.spawn_bg(fn() {
-          @async.sleep(300)
-          log.write_string("inner task finished\n")
-        })
-      })
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          root.spawn_bg(async fn() {
+            @async.sleep(300)
+            log.write_string("outer task finished\n")
+          })
+          @async.with_task_group(fn(group) {
+            group.spawn_bg(async fn() {
+              @async.sleep(200)
+              root.return_immediately(())
+            })
+            group.spawn_bg(async fn() {
+              @async.sleep(300)
+              log.write_string("inner task finished\n")
+            })
+          })
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(log.to_string(), content="Ok(())")
 }
 
 ///|
 async test "return_immediately error on cancel" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(fn() {
-        @async.sleep(200)
-        root.return_immediately(())
-      })
-      root.spawn_bg(fn() {
-        @async.sleep(300) catch {
-          _ => {
-            log.write_string("task cancelled, causing other error\n")
-            raise Err
-          }
-        }
-        log.write_string("task finished\n")
-      })
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(fn(root) {
+          root.spawn_bg(async fn() {
+            @async.sleep(200)
+            root.return_immediately(())
+          })
+          root.spawn_bg(async fn() {
+            @async.sleep(300) catch {
+              _ => {
+                log.write_string("task cancelled, causing other error\n")
+                raise Err
+              }
+            }
+            log.write_string("task finished\n")
+          })
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
     content=(
       #|task cancelled, causing other error
-      #|Err(Err)
+      #|Err(<moonbitlang/async_blackbox_test.Err.Err: ...>)
     ),
   )
 }
@@ -91,14 +109,16 @@ async test "return_immediately recursive cancel" {
       @async.sleep(100)
       log.push("100ms tick")
     })
-    @async.with_task_group(group => group.return_immediately(()) catch {
-      _ => @async.sleep(200)
+    @async.with_task_group(group => {
+      group.return_immediately(()) catch {
+        _ => @async.sleep(200)
+      }
     }) catch {
       _ => ()
     }
     log.push("inner group finished")
   })
-  @json.inspect(log, content=["inner group finished", "100ms tick"])
+  @json.json_inspect(log, content=["inner group finished", "100ms tick"])
 }
 
 ///|
@@ -109,10 +129,10 @@ async test "return_immediately called outside" {
       @async.sleep(100)
       log.push("100ms tick")
     })
-    @async.with_task_group(inner => outer.spawn_bg(() => inner.return_immediately(
-      (),
-    )))
+    @async.with_task_group(inner => {
+      outer.spawn_bg(() => inner.return_immediately(()))
+    })
     log.push("inner group finished")
   })
-  @json.inspect(log, content=["inner group finished", "100ms tick"])
+  @json.json_inspect(log, content=["inner group finished", "100ms tick"])
 }

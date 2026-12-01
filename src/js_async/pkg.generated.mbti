@@ -26,4 +26,3 @@ pub async fn[X] Promise::wait(Self[X], abort_controller? : AbortController) -> X
 // Type aliases
 
 // Traits
-

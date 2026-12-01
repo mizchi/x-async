@@ -1,0 +1,14 @@
+warnings = "-44"
+
+#cfg(any(target = "wasm", target = "wasm-gc"))
+import {
+  "moonbitlang/async/wasi/cli/terminalOutput",
+}
+
+options(
+  targets: {
+    "ffi.mbt": [ "wasm-gc" ],
+    "ffi_wasm.mbt": [ "wasm" ],
+    "top.mbt": [ "wasm-gc", "wasm" ],
+  },
+)

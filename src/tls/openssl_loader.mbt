@@ -16,21 +16,21 @@
 #cfg(not(platform="windows"))
 #borrow(major, minor, fix)
 extern "C" fn load_openssl_ffi(
-  major : Ref[Int],
-  minor : Ref[Int],
-  fix : Ref[Int],
-) -> Int = "moonbitlang_async_load_openssl"
+  major : Ref[Int32],
+  minor : Ref[Int32],
+  fix : Ref[Int32],
+) -> Int32 = "moonbitlang_async_load_openssl"
 
 ///|
 #cfg(not(platform="windows"))
 extern "C" fn init_bio_method(
-  read : FuncRef[(BIO, @c_buffer.Buffer, Int) -> Int],
-  write : FuncRef[(BIO, @c_buffer.Buffer, Int) -> Int],
+  read : FuncRef[(BIO, @c_buffer.Buffer, Int32) -> Int32],
+  write : FuncRef[(BIO, @c_buffer.Buffer, Int32) -> Int32],
 ) = "moonbitlang_async_init_bio_method"
 
 ///|
 #cfg(not(platform="windows"))
-let openssl_loaded : Ref[Bool] = @ref.new(false)
+let openssl_loaded : Ref[Bool] = Ref(false)
 
 ///|
 #cfg(not(platform="windows"))
@@ -39,9 +39,9 @@ fn load_openssl() -> Unit {
     return
   }
   openssl_loaded.val = true
-  let major = @ref.new(0)
-  let minor = @ref.new(0)
-  let fix = @ref.new(0)
+  let major = Ref(0)
+  let minor = Ref(0)
+  let fix = Ref(0)
   match load_openssl_ffi(major, minor, fix) {
     0 => ()
     1 => abort("failed to load OpenSSL")
@@ -57,7 +57,7 @@ fn load_openssl() -> Unit {
 #cfg(not(platform="windows"))
 fn init {
   load_openssl()
-  init_bio_method((bio, dst, len) => bio.read(dst, len), (bio, src, len) => bio.write(
-    src, len,
-  ))
+  init_bio_method((bio, dst, len) => bio.read(dst, len), (bio, src, len) => {
+    bio.write(src, len)
+  })
 }

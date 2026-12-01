@@ -20,26 +20,28 @@ priv enum AddrFamily {
 
 ///|
 /// IPv4 address + port number
+#derive(Eq, Compare, Hash)
 #warnings("-unused_constructor")
-struct Addr(Bytes) derive(Eq, Compare, Hash)
+#derive(Debug)
+struct Addr(Bytes)
 
 ///|
-pub extern "C" fn Addr::new(ip : UInt, port : Int) -> Addr = "moonbitlang_async_make_ip_addr"
+pub extern "C" fn Addr::new(ip : UInt32, port : Int32) -> Addr = "moonbitlang_async_make_ip_addr"
 
 ///|
 extern "C" fn Addr::empty(family : AddrFamily) -> Addr = "moonbitlang_async_make_empty_addr"
 
 ///|
 #borrow(ip)
-extern "C" fn Addr::new_ipv6(ip : FixedArray[Byte], port : Int) -> Addr = "moonbitlang_async_make_ipv6_addr"
+extern "C" fn Addr::new_ipv6(ip : FixedArray[Byte], port : Int32) -> Addr = "moonbitlang_async_make_ipv6_addr"
 
 ///|
 #borrow(addr)
-pub extern "C" fn Addr::ip(addr : Addr) -> UInt = "moonbitlang_async_ip_addr_get_ip"
+pub extern "C" fn Addr::ip(addr : Addr) -> UInt32 = "moonbitlang_async_ip_addr_get_ip"
 
 ///|
 #borrow(addr)
-pub extern "C" fn Addr::port(addr : Addr) -> Int = "moonbitlang_async_ip_addr_get_port"
+pub extern "C" fn Addr::port(addr : Addr) -> Int32 = "moonbitlang_async_ip_addr_get_port"
 
 ///|
 #borrow(addr)
@@ -63,31 +65,34 @@ extern "C" fn Addr::get_ipv6_bytes(addr : Addr) -> @c_buffer.Buffer = "moonbitla
 extern "C" fn Addr::is_ipv6_wildcard(addr : Addr) -> Bool = "moonbitlang_async_addr_is_ipv6_wildcard"
 
 ///|
-pub impl Show for Addr with output(self, logger) {
+pub impl Show for Addr with fn output(self, logger) {
   if self.is_ipv6() {
     // IPv6 address format
     logger.write_char('[')
     write_ipv6_str(self.get_ipv6_bytes(), logger)
-    logger..write_char(']')..write_char(':')..write_object(self.port())
+    logger.write_char(']')
+    logger.write_char(':')
+    logger.write_object(self.port())
   } else {
     // IPv4 address format
     let ip = self.ip()
     let port = self.port()
-    logger
-    ..write_object(ip >> 24)
-    ..write_char('.')
-    ..write_object((ip >> 16) & 255)
-    ..write_char('.')
-    ..write_object((ip >> 8) & 255)
-    ..write_char('.')
-    ..write_object(ip & 255)
-    ..write_char(':')
-    ..write_object(port)
+    logger.write_object(ip >> 24)
+    logger.write_char('.')
+    logger.write_object((ip >> 16) & 255)
+    logger.write_char('.')
+    logger.write_object((ip >> 8) & 255)
+    logger.write_char('.')
+    logger.write_object(ip & 255)
+    logger.write_char(':')
+    logger.write_object(port)
   }
 }
 
 ///|
-pub suberror InvalidAddr derive(Show, ToJson)
+#warnings("-deprecated_syntax")
+#derive(Show, ToJson)
+pub suberror InvalidAddr
 
 ///|
 /// Parse a string into IPv4 or IPv6 address, format should be `ip:port` for IPv4 or `[ip]:port` for IPv6
@@ -112,7 +117,7 @@ extern "C" fn AddrInfo::is_null(self : AddrInfo) -> Bool = "moonbitlang_async_ad
 
 ///|
 /// Convert AddrInfo to Addr(support both IPv4 and IPv6)
-extern "C" fn AddrInfo::to_addr(self : AddrInfo, port : Int) -> Addr = "moonbitlang_async_addrinfo_to_addr"
+extern "C" fn AddrInfo::to_addr(self : AddrInfo, port : Int32) -> Addr = "moonbitlang_async_addrinfo_to_addr"
 
 ///|
 extern "C" fn AddrInfo::next(self : AddrInfo) -> AddrInfo = "moonbitlang_async_addrinfo_get_next"
@@ -129,18 +134,22 @@ extern "C" fn AddrInfo::free(self : AddrInfo) = "FreeAddrInfoW"
 /// Error message from failure in resolving a network hostname.
 /// The content of the error message is platfrom-dependent,
 /// so users should never depend on it.
+#warnings("-deprecated_syntax")
+#derive(Show, ToJson)
 pub suberror ResolveHostnameError {
   ResolveHostnameError(String)
-} derive(Show, ToJson)
+}
 
 ///|
+#warnings("-deprecated_syntax")
+#derive(Show)
 pub(all) enum IpProtocolPreference {
   OnlyV4
   OnlyV6
   FavorV4
   FavorV6
   NoPreference
-} derive(Show)
+}
 
 ///|
 /// Resolve a IPv4 or IPv6 address by hostname.
@@ -150,8 +159,8 @@ pub(all) enum IpProtocolPreference {
 /// See `IPProtocolPreference` for available options.
 pub async fn Addr::resolve(
   host : String,
-  port~ : Int,
-  protocol? : IpProtocolPreference = NoPreference,
+  port~ : Int32,
+  protocol~ : IpProtocolPreference = NoPreference,
 ) -> Addr {
   // TODO: Add option to prefer ipv6 or ipv4
   let context = "@socket.Addr::resolve()"
@@ -165,12 +174,12 @@ pub async fn Addr::resolve(
   // search for address with preferred protocol
   match protocol {
     FavorV4 | OnlyV4 => {
-      if not(first_addr.is_ipv6()) {
+      if !first_addr.is_ipv6() {
         return first_addr
       }
-      for ai = ai_root.next(); not(ai.is_null()); ai = ai.next() {
+      for ai = ai_root.next(); !ai.is_null(); ai = ai.next() {
         let addr = ai.to_addr(port)
-        if not(addr.is_ipv6()) {
+        if !addr.is_ipv6() {
           return addr
         }
       }
@@ -184,7 +193,7 @@ pub async fn Addr::resolve(
       if first_addr.is_ipv6() {
         return first_addr
       }
-      for ai = ai_root.next(); not(ai.is_null()); ai = ai.next() {
+      for ai = ai_root.next(); !ai.is_null(); ai = ai.next() {
         let addr = ai.to_addr(port)
         if addr.is_ipv6() {
           return addr
@@ -199,3 +208,6 @@ pub async fn Addr::resolve(
     NoPreference => first_addr
   }
 }
+
+///|
+pub extend Addr with Show::{output, to_string}

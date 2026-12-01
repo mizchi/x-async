@@ -31,17 +31,13 @@ pub fn UdpClient::new(server : Addr) -> UdpClient raise {
   let context = "@socket.UdpClient::new()"
   let family = server.family()
   let sock = make_udp_socket(family, context~)
-  try {
+  {
+    errdefer @fd_util.close(sock, kind=Socket, context~)
     if 0 != connect_ffi(sock, server) {
       @os_error.check_errno(context)
     }
-  } catch {
-    err => {
-      @fd_util.close(sock, kind=Socket, context~)
-      raise err
-    }
   }
-  { io: @event_loop.IoHandle::from_fd(sock, kind=Socket), family }
+  { io: @event_loop.IoHandle::from_fd(sock, kind=Socket), family, }
 }
 
 ///|
@@ -83,12 +79,13 @@ pub fn UdpServer::close(self : UdpServer) -> Unit {
 /// The actual listen address can be retrieved via `.addr()`.
 pub fn UdpServer::new(
   addr : Addr,
-  dual_stack? : Bool = true,
+  dual_stack~ : Bool = true,
 ) -> UdpServer raise {
   let context = "@socket.UdpServer::new()"
   let family = addr.family()
   let sock = make_udp_socket(family, context~)
-  try {
+  {
+    errdefer @fd_util.close(sock, kind=Socket, context~)
     if addr.is_ipv6() && addr.is_ipv6_wildcard() {
       if 0 != set_ipv6_only(sock, !dual_stack) {
         @os_error.check_errno(context)
@@ -97,13 +94,8 @@ pub fn UdpServer::new(
     if bind_ffi(sock, addr) != 0 {
       @os_error.check_errno(context)
     }
-  } catch {
-    err => {
-      @fd_util.close(sock, kind=Socket, context~)
-      raise err
-    }
   }
-  { io: @event_loop.IoHandle::from_fd(sock, kind=Socket), family }
+  { io: @event_loop.IoHandle::from_fd(sock, kind=Socket), family, }
 }
 
 ///|
@@ -129,9 +121,9 @@ pub fn UdpServer::addr(self : UdpServer) -> Addr {
 pub async fn UdpClient::recv(
   self : UdpClient,
   buf : FixedArray[Byte],
-  offset? : Int = 0,
-  max_len? : Int = buf.length() - offset,
-) -> Int {
+  offset~ : Int32 = 0,
+  max_len~ : Int32 = buf.length() - offset,
+) -> Int32 {
   self.io.read(buf, offset~, len=max_len, context="@socket.UdpClient::recv")
 }
 
@@ -152,9 +144,9 @@ pub async fn UdpClient::recv(
 pub async fn UdpServer::recvfrom(
   self : UdpServer,
   buf : FixedArray[Byte],
-  offset? : Int = 0,
-  max_len? : Int = buf.length() - offset,
-) -> (Int, Addr) {
+  offset~ : Int32 = 0,
+  max_len~ : Int32 = buf.length() - offset,
+) -> (Int32, Addr) {
   // Create a big enough Addr to hold both IPv4 and IPv6 address
   let addr = Addr::empty(self.family)
   let n_read = self.io.recvfrom(
@@ -178,8 +170,8 @@ pub async fn UdpServer::recvfrom(
 pub async fn UdpClient::send(
   self : UdpClient,
   buf : Bytes,
-  offset? : Int = 0,
-  len? : Int = buf.length() - offset,
+  offset~ : Int32 = 0,
+  len~ : Int32 = buf.length() - offset,
 ) -> Unit {
   self.io.write(buf, offset~, len~, context="@socket.UdpClient::send") |> ignore
 }
@@ -196,8 +188,8 @@ pub async fn UdpServer::sendto(
   self : UdpServer,
   buf : Bytes,
   addr : Addr,
-  offset? : Int = 0,
-  len? : Int = buf.length() - offset,
+  offset~ : Int32 = 0,
+  len~ : Int32 = buf.length() - offset,
 ) -> Unit {
   self.io.sendto(
     buf,

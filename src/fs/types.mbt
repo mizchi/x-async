@@ -14,6 +14,8 @@
 
 ///|
 /// File kind enumeration - shared between native and wasm
+#warnings("-deprecated_syntax")
+#derive(Eq, Show)
 pub(all) enum FileKind {
   Unknown
   Regular
@@ -23,20 +25,24 @@ pub(all) enum FileKind {
   Pipe
   BlockDevice
   CharDevice
-} derive(Eq, Show)
+}
 
 ///|
 /// File open mode
+#warnings("-deprecated_syntax")
+#derive(Eq, Show)
 pub(all) enum Mode {
   ReadOnly
   WriteOnly
   ReadWrite
-} derive(Eq, Show)
+}
 
 ///|
 /// Sync mode for file operations
+#warnings("-deprecated_syntax")
+#derive(Eq, Show)
 pub(all) enum SyncMode {
   NoSync
   Data
   Full
-} derive(Eq, Show)
+}

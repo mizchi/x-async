@@ -15,7 +15,7 @@
 ///|
 #cfg(not(platform="windows"))
 #borrow(fds)
-extern "C" fn pipe_ffi(fds : FixedArray[Fd]) -> Int = "moonbitlang_async_pipe"
+extern "C" fn pipe_ffi(fds : FixedArray[Fd]) -> Int32 = "moonbitlang_async_pipe"
 
 ///|
 #cfg(not(platform="windows"))
@@ -24,12 +24,16 @@ pub fn pipe(
   write_end_is_async~ : Bool,
   context~ : String,
 ) -> (Fd, Fd) raise {
-  let fds : FixedArray[Int] = [0, 0]
+  let fds : FixedArray[Int32] = [0, 0]
   if 0 != pipe_ffi(fds) {
     @os_error.check_errno(context)
   }
-  guard fds is [r, w]
-  try {
+  guard! fds is [r, w]
+  {
+    errdefer {
+      close(r, kind=Pipe, context~)
+      close(w, kind=Pipe, context~)
+    }
     set_cloexec(r, context~)
     set_cloexec(w, context~)
     if read_end_is_async {
@@ -37,12 +41,6 @@ pub fn pipe(
     }
     if write_end_is_async {
       set_nonblocking(w, context~)
-    }
-  } catch {
-    err => {
-      close(r, kind=Pipe, context~)
-      close(w, kind=Pipe, context~)
-      raise err
     }
   }
   (r, w)
@@ -55,11 +53,11 @@ let _unused : Unit = ignore(@os_string.encode)
 
 ///|
 #cfg(platform="windows")
-extern "C" fn get_current_process_id() -> UInt = "GetCurrentProcessId"
+extern "C" fn get_current_process_id() -> UInt32 = "GetCurrentProcessId"
 
 ///|
 #cfg(platform="windows")
-let current_process_id : UInt = get_current_process_id()
+let current_process_id : UInt32 = get_current_process_id()
 
 ///|
 #cfg(platform="windows")
@@ -79,7 +77,7 @@ extern "C" fn create_named_pipe_client(
 
 ///|
 #cfg(platform="windows")
-let pipe_id : Ref[UInt64] = @ref.new(0)
+let pipe_id : Ref[UInt64] = Ref(0)
 
 ///|
 #cfg(platform="windows")
@@ -96,16 +94,10 @@ pub fn pipe(
   if !fd_is_valid(w) {
     @os_error.check_errno(context)
   }
-  try {
-    let r = create_named_pipe_client(name, is_async=read_end_is_async)
-    if !fd_is_valid(r) {
-      @os_error.check_errno(context)
-    }
-    (r, w)
-  } catch {
-    err => {
-      close(w, kind=Pipe, context~)
-      raise err
-    }
+  errdefer close(w, kind=Pipe, context~)
+  let r = create_named_pipe_client(name, is_async=read_end_is_async)
+  if !fd_is_valid(r) {
+    @os_error.check_errno(context)
   }
+  (r, w)
 }

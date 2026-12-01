@@ -1,19 +1,22 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "moonbitlang/async/aqueue"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
 
 // Errors
+#derive(Show, @json.ToJson)
 pub suberror QueueAlreadyClosed
-pub impl Show for QueueAlreadyClosed
-pub impl ToJson for QueueAlreadyClosed
 
 // Types and methods
 pub(all) enum Kind {
   Unbounded
-  Blocking(Int)
-  DiscardOldest(Int)
-  DiscardLatest(Int)
+  Blocking(Int32)
+  DiscardOldest(Int32)
+  DiscardLatest(Int32)
 }
 
 type Queue[X]
@@ -29,4 +32,3 @@ pub fn[X] Queue::try_put(Self[X], X) -> Bool raise
 // Type aliases
 
 // Traits
-

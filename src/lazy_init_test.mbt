@@ -16,7 +16,7 @@
 async test "lazy init basic" {
   let log = []
   let start = @async.now()
-  fn current_tick() -> Int {
+  fn current_tick() -> Int32 {
     (@async.now() - start + 20).to_int() / 200
   }
 
@@ -30,7 +30,7 @@ async test "lazy init basic" {
   log.push("got lazy init result at tick \{current_tick()}")
   x.wait()
   log.push("got lazy init result again at tick \{current_tick()}")
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "lazy init started at tick 1", "lazy init completed at tick 2", "got lazy init result at tick 2",
     "got lazy init result again at tick 2",
   ])
@@ -43,21 +43,21 @@ async test "lazy init failure" {
     raise Failure::Failure("msg")
   })
   let start = @async.now()
-  fn current_tick() -> Int {
+  fn current_tick() -> Int32 {
     (@async.now() - start + 20).to_int() / 200
   }
 
-  let result = try? x.wait()
+  let result = Ok(x.wait()) catch { error => Err(error) }
   inspect(current_tick(), content="1")
-  inspect(
+  @debug.debug_inspect(
     result,
     content=(
       #|Err(Failure("msg"))
     ),
   )
-  let result = try? x.wait()
+  let result = Ok(x.wait()) catch { error => Err(error) }
   inspect(current_tick(), content="1")
-  inspect(
+  @debug.debug_inspect(
     result,
     content=(
       #|Err(Failure("msg"))
@@ -69,26 +69,27 @@ async test "lazy init failure" {
 async test "lazy init cancelled" {
   let log = []
   let start = @async.now()
-  fn current_tick() -> Int {
+  fn current_tick() -> Int32 {
     (@async.now() - start + 20).to_int() / 200
   }
 
   let x = @async.lazy_init(() => {
     log.push("lazy init started at tick \{current_tick()}")
-    @async.sleep(400) catch {
-      err => {
-        log.push("lazy init cancelled at tick \{current_tick()}")
-        raise err
-      }
+    {
+      errdefer log.push("lazy init cancelled at tick \{current_tick()}")
+      @async.sleep(400)
     }
     log.push("lazy init completed at tick \{current_tick()}")
   })
-  inspect(@async.with_timeout_opt(200, () => x.wait()), content="None")
+  @debug.debug_inspect(
+    @async.with_timeout_opt(200, () => x.wait()),
+    content="None",
+  )
   @async.sleep(100)
   // the previous attempt is already cancelled,
   // this `wait` will trigger a new attempt
   x.wait()
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "lazy init started at tick 0", "lazy init cancelled at tick 1", "lazy init started at tick 1",
     "lazy init completed at tick 3",
   ])
@@ -98,17 +99,15 @@ async test "lazy init cancelled" {
 async test "lazy init multiple waiters 1" {
   let log = []
   let start = @async.now()
-  fn current_tick() -> Int {
+  fn current_tick() -> Int32 {
     (@async.now() - start + 20).to_int() / 200
   }
 
   let x = @async.lazy_init(() => {
     log.push("lazy init started at tick \{current_tick()}")
-    @async.sleep(400) catch {
-      err => {
-        log.push("lazy init cancelled at tick \{current_tick()}")
-        raise err
-      }
+    {
+      errdefer log.push("lazy init cancelled at tick \{current_tick()}")
+      @async.sleep(400)
     }
     log.push("lazy init completed at tick \{current_tick()}")
   })
@@ -119,8 +118,8 @@ async test "lazy init multiple waiters 1" {
     })
     @async.with_timeout_opt(200, () => x.wait())
   })
-  inspect(result, content="None")
-  @json.inspect(log, content=[
+  @debug.debug_inspect(result, content="None")
+  @json.json_inspect(log, content=[
     "lazy init started at tick 0", "lazy init completed at tick 2", "got lazy init value at tick 2",
   ])
 }
@@ -129,31 +128,33 @@ async test "lazy init multiple waiters 1" {
 async test "lazy init multiple waiters 2" {
   let log = []
   let start = @async.now()
-  fn current_tick() -> Int {
+  fn current_tick() -> Int32 {
     (@async.now() - start + 20).to_int() / 200
   }
 
   let x = @async.lazy_init(() => {
     log.push("lazy init started at tick \{current_tick()}")
-    @async.sleep(600) catch {
-      err => {
-        log.push("lazy init cancelled at tick \{current_tick()}")
-        raise err
-      }
+    {
+      errdefer log.push("lazy init cancelled at tick \{current_tick()}")
+      @async.sleep(600)
     }
     log.push("lazy init completed at tick \{current_tick()}")
   })
   @async.with_task_group(group => {
-    group.spawn_bg(() => inspect(
-      @async.with_timeout_opt(200, () => x.wait()),
-      content="None",
-    ))
-    group.spawn_bg(() => inspect(
-      @async.with_timeout_opt(400, () => x.wait()),
-      content="None",
-    ))
+    group.spawn_bg(() => {
+      @debug.debug_inspect(
+        @async.with_timeout_opt(200, () => x.wait()),
+        content="None",
+      )
+    })
+    group.spawn_bg(() => {
+      @debug.debug_inspect(
+        @async.with_timeout_opt(400, () => x.wait()),
+        content="None",
+      )
+    })
   })
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "lazy init started at tick 0", "lazy init cancelled at tick 2",
   ])
 }

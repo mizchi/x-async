@@ -29,9 +29,11 @@ struct Client {
 
 ///|
 /// Error raised when the proxy responded with a non-2XX response code
+#warnings("-deprecated_syntax")
+#derive(Show, ToJson)
 pub suberror ProxyError {
   ProxyError(Response)
-} derive(Show, ToJson)
+}
 
 ///|
 /// Create a new HTTP client by connecting to a remote host.
@@ -60,22 +62,19 @@ pub suberror ProxyError {
 #deprecated("use `@http.Client::new()` and specify protocol/port in the URI instead", skip_current_package=true)
 pub async fn Client::connect(
   host : String,
-  headers? : Map[String, String] = {},
-  protocol? : Protocol = Https,
-  port? : Int = protocol.default_port(),
+  headers~ : Map[String, String] = {},
+  protocol~ : Protocol = Https,
+  port~ : Int32 = protocol.default_port(),
   proxy? : Client,
 ) -> Client {
   let transport = if proxy is Some(proxy) {
     let path = "\{host}:\{port}"
-    try {
+    {
+      errdefer proxy.close()
       let response = proxy..request(Connect, path).end_request()
       guard response.code is (200..<300) else { raise ProxyError(response) }
-      proxy..skip_response_body()..enter_passthrough_mode()
-    } catch {
-      err => {
-        proxy.close()
-        raise err
-      }
+      proxy.skip_response_body()
+      proxy.enter_passthrough_mode()
     }
     Proxy(proxy)
   } else {
@@ -86,27 +85,23 @@ pub async fn Client::connect(
     (Http, Plain(conn)) =>
       (None, Reader::new(conn), Sender::new(conn, headers~))
     (Https, Plain(conn)) => {
-      let tls = @tls.Tls::client(conn, host~) catch {
-        err => {
-          transport.close()
-          raise err
-        }
+      let tls = {
+        errdefer transport.close()
+        @tls.Tls::client(conn, host~)
       }
       (Some(tls), Reader::new(tls), Sender::new(tls, headers~))
     }
     (Http, Proxy(proxy)) =>
       (None, Reader::new(proxy), Sender::new(proxy, headers~))
     (Https, Proxy(proxy)) => {
-      let tls = @tls.Tls::client(proxy, host~) catch {
-        err => {
-          transport.close()
-          raise err
-        }
+      let tls = {
+        errdefer transport.close()
+        @tls.Tls::client(proxy, host~)
       }
       (Some(tls), Reader::new(tls), Sender::new(tls, headers~))
     }
   }
-  { transport, tls, reader, sender }
+  { transport, tls, reader, sender, }
 }
 
 ///|
@@ -136,7 +131,7 @@ pub async fn Client::connect(
 /// proxy authentication and https `CONNECT` proxy.
 pub async fn Client::new(
   uri : String,
-  headers? : Map[String, String] = {},
+  headers~ : Map[String, String] = {},
   proxy? : Client,
 ) -> Client {
   let (protocol, port, host, path) = resolve_url(uri)
@@ -165,12 +160,17 @@ pub fn Client::close(self : Client) -> Unit {
 }
 
 ///|
-pub impl @io.Reader for Client with _direct_read(self, buf, offset~, max_len~) {
+pub impl @io.Reader for Client with fn _direct_read(
+  self,
+  buf,
+  offset~,
+  max_len~,
+) {
   self.reader._direct_read(buf, offset~, max_len~)
 }
 
 ///|
-pub impl @io.Reader for Client with _get_internal_buffer(self) {
+pub impl @io.Reader for Client with fn _get_internal_buffer(self) {
   self.reader._get_internal_buffer()
 }
 
@@ -181,14 +181,14 @@ pub impl @io.Reader for Client with _get_internal_buffer(self) {
 ///
 /// Writing to `@http.Client` MAY be buffered,
 /// call `flush` manually to ensure data is delivered to the remote peer.
-pub impl @io.Writer for Client with write_once(self, buf, offset~, len~) {
-  guard not(self.sender.mode is SendingHeader)
+pub impl @io.Writer for Client with fn write_once(self, buf, offset~, len~) {
+  guard! !(self.sender.mode is SendingHeader)
   self.sender.write_once(buf, offset~, len~)
 }
 
 ///|
-pub impl @io.Writer for Client with write_reader(self, reader) {
-  guard not(self.sender.mode is SendingHeader)
+pub impl @io.Writer for Client with fn write_reader(self, reader) {
+  guard! !(self.sender.mode is SendingHeader)
   self.sender.write_reader(reader)
 }
 
@@ -235,7 +235,7 @@ pub async fn Client::request(
   self : Client,
   meth : RequestMethod,
   path : String,
-  extra_headers? : Map[String, String] = {},
+  extra_headers~ : Map[String, String] = {},
 ) -> Unit {
   self.sender.send_request(meth, path, extra_headers~)
 }
@@ -252,7 +252,7 @@ pub async fn Client::skip_response_body(self : Client) -> Unit {
 pub async fn Client::get(
   self : Client,
   path : String,
-  extra_headers? : Map[String, String] = {},
+  extra_headers~ : Map[String, String] = {},
   body? : &@io.Data,
 ) -> Response {
   self.request(Get, path, extra_headers~)
@@ -268,7 +268,7 @@ pub async fn Client::put(
   self : Client,
   path : String,
   body : &@io.Data,
-  extra_headers? : Map[String, String] = {},
+  extra_headers~ : Map[String, String] = {},
 ) -> Response {
   self..request(Put, path, extra_headers~)..write(body).end_request()
 }
@@ -279,7 +279,7 @@ pub async fn Client::post(
   self : Client,
   path : String,
   body : &@io.Data,
-  extra_headers? : Map[String, String] = {},
+  extra_headers~ : Map[String, String] = {},
 ) -> Response {
   self..request(Post, path, extra_headers~)..write(body).end_request()
 }
@@ -298,7 +298,26 @@ pub async fn Client::post(
 /// (i.e. not in the middle of sending a request).
 /// Unread data from the body of the last response will be discarded.
 pub async fn Client::enter_passthrough_mode(self : Client) -> Unit {
-  guard self.sender.mode is SendingHeader
+  guard! self.sender.mode is SendingHeader
   self.reader.enter_passthrough_mode()
   self.sender.enter_passthrough_mode()
+}
+
+///|
+pub extend Client with @io.Reader::{
+  read,
+  drop,
+  read_all,
+  read_some,
+  read_until,
+  read_exactly,
+}
+
+///|
+#warnings("-deprecated")
+pub extend Client with @io.Writer::{
+  write,
+  write_once,
+  write_reader,
+  write_string,
 }

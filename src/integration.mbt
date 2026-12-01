@@ -29,7 +29,7 @@ pub fn run_async_main(main : async () -> Unit) -> Unit {
 
 ///|
 #cfg(target="native")
-extern "C" fn exit(code : Int) = "exit"
+extern "C" fn exit(code : Int32) = "exit"
 
 ///|
 #cfg(target="js")

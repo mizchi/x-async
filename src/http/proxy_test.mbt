@@ -26,10 +26,11 @@ async test "passthrough mode" {
       let request = conn.read_request()
       inspect(request.meth, content="Connect")
       inspect(request.path, content="/path")
-      conn..send_response(200, "OK")..end_response()
+      conn.send_response(200, "OK")
+      conn.end_response()
       conn.enter_passthrough_mode()
       while conn.read_some() is Some(packet) {
-        let packet = @encoding/utf8.decode(packet)
+        let packet = @utf8.decode(packet)
         log.push("server received: \{packet}")
       }
     })
@@ -44,7 +45,7 @@ async test "passthrough mode" {
       @async.sleep(200)
     }
   })
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "client sending: abcd", "server received: abcd", "client sending: efgh", "server received: efgh",
     "client sending: ijkl", "server received: ijkl",
   ])
@@ -75,6 +76,7 @@ async test "passthrough mode remaining data" {
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async fn handle_connect(
   log : Array[String],
   request : @http.Request,
@@ -82,26 +84,30 @@ async fn handle_connect(
   conn : @http.ServerConnection,
 ) -> Unit {
   guard request.meth is Connect else {
-    conn..send_response(400, "BadRequest")..end_response()
+    conn.send_response(400, "BadRequest")
+    conn.end_response()
     return
   }
   guard request.path.rev_find(":") is Some(index) else {
-    conn..send_response(400, "BadRequest")..end_response()
+    conn.send_response(400, "BadRequest")
+    conn.end_response()
     return
   }
   let client = try {
-    let host = request.path[:index].to_string()
-    let port = @strconv.parse_int(request.path[index + 1:])
+    let host = request.path[:index].to_owned()
+    let port = @string.parse_int(radix=10, request.path[index + 1:])
     @socket.Tcp::connect_to_host(host, port~)
   } catch {
     err => {
-      conn..send_response(502, "BadGateway")..end_response()
+      conn.send_response(502, "BadGateway")
+      conn.end_response()
       raise err
     }
   }
   defer client.close()
   log.push("proxy server: connected to \{request.path} successfully")
-  conn..send_response(200, "OK")..end_response()
+  conn.send_response(200, "OK")
+  conn.end_response()
   conn.enter_passthrough_mode()
   @async.with_task_group(group => {
     group.spawn_bg(() => conn.write_reader(client))
@@ -115,16 +121,20 @@ async test "proxied https request" {
   @async.with_task_group(group => {
     let server = @http.Server::new(@socket.Addr::parse("127.0.0.1:0"))
     let port = server.addr().port()
-    group.spawn_bg(no_wait=true, () => server.run_forever(
-      handle_connect(log, _, _, _),
-    ))
-    let (_, result) = @async.with_timeout(3000, () => @http.get(
-      "https://www.example.org",
-      proxy=@http.Client::new("http://localhost:\{port}"),
-    ))
+    group.spawn_bg(no_wait=true, () => {
+      server.run_forever((request, body, conn) => {
+        handle_connect(log, request, body, conn)
+      })
+    })
+    let (_, result) = @async.with_timeout(3000, () => {
+      @http.get(
+        "https://www.example.org",
+        proxy=@http.Client::new("http://localhost:\{port}"),
+      )
+    })
     assert_true(result.text().has_prefix("<!doctype html>"))
   })
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "proxy server: connected to www.example.org:443 successfully",
   ])
 }
@@ -135,16 +145,18 @@ async test "proxied http request" {
   @async.with_task_group(group => {
     let server = @http.Server::new(@socket.Addr::parse("127.0.0.1:0"))
     let port = server.addr().port()
-    group.spawn_bg(no_wait=true, () => server.run_forever(
-      handle_connect(log, _, _, _),
-    ))
+    group.spawn_bg(no_wait=true, () => {
+      server.run_forever((request, body, conn) => {
+        handle_connect(log, request, body, conn)
+      })
+    })
     let (_, result) = @http.get(
       "http://www.example.org",
       proxy=@http.Client::new("http://localhost:\{port}"),
     )
     assert_true(result.text().has_prefix("<!doctype html>"))
   })
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "proxy server: connected to www.example.org:80 successfully",
   ])
 }
@@ -157,20 +169,25 @@ async test "proxied misc request" {
   let server = @socket.TcpServer::new(@socket.Addr::parse("127.0.0.1:0"))
   let port = server.addr().port()
   @async.with_task_group(group => {
-    group.spawn_bg(no_wait=true, () => proxy_server.run_forever(
-      handle_connect(log, _, _, _),
-    ))
-    group.spawn_bg(no_wait=true, () => server.run_forever((conn, _) => {
-      let conn = @http.ServerConnection::new(conn)
-      for {
-        let request = conn.read_request()
-        let body = conn.read_all().text()
-        log.push(
-          "target server: received request \{request.meth} \{request.path} \{body}",
-        )
-        conn..send_response(200, "OK")..end_response()
-      }
-    }))
+    group.spawn_bg(no_wait=true, () => {
+      proxy_server.run_forever((request, body, conn) => {
+        handle_connect(log, request, body, conn)
+      })
+    })
+    group.spawn_bg(no_wait=true, () => {
+      server.run_forever((conn, _) => {
+        let conn = @http.ServerConnection::new(conn)
+        while true {
+          let request = conn.read_request()
+          let body = conn.read_all().text()
+          log.push(
+            "target server: received request \{request.meth} \{request.path} \{body}",
+          )
+          conn.send_response(200, "OK")
+          conn.end_response()
+        }
+      })
+    })
     async fn proxy() {
       @http.Client::new("http://localhost:\{proxy_server_addr.port()}")
     }
@@ -178,12 +195,11 @@ async test "proxied misc request" {
     let _ = @http.get("http://localhost:\{port}", proxy=proxy())
     let _ = @http.put("http://localhost:\{port}", "abcd", proxy=proxy())
     let _ = @http.post("http://localhost:\{port}", "efgh", proxy=proxy())
-
   })
   for i in 0..<log.length() {
     log[i] = log[i].replace_all(old=":\{port}", new=":XXXXX")
   }
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "proxy server: connected to localhost:XXXXX successfully", "target server: received request Get / ",
     "proxy server: connected to localhost:XXXXX successfully", "target server: received request Put / abcd",
     "proxy server: connected to localhost:XXXXX successfully", "target server: received request Post / efgh",
@@ -195,10 +211,12 @@ async test "proxy error" {
   let proxy_server = @http.Server::new(@socket.Addr::parse("127.0.0.1:0"))
   let port = proxy_server.addr().port()
   @async.with_task_group(group => {
-    group.spawn_bg(no_wait=true, () => proxy_server.run_forever((_, _, conn) => {
-      conn.send_response(407, "ProxyAuthenticationRequired")
-      conn.end_response()
-    }))
+    group.spawn_bg(no_wait=true, () => {
+      proxy_server.run_forever((_, _, conn) => {
+        conn.send_response(407, "ProxyAuthenticationRequired")
+        conn.end_response()
+      })
+    })
     try
       @http.get(
         "https://www.example.org",
@@ -209,7 +227,7 @@ async test "proxy error" {
         inspect(
           err,
           content=(
-            #|ProxyError({code: 407, reason: "ProxyAuthenticationRequired", headers: {"content-length": "0"}})
+            #|ProxyError({code: 407, reason: ProxyAuthenticationRequired, headers: {content-length: 0}})
           ),
         )
     } noraise {

@@ -34,9 +34,7 @@ extern "C" fn SSL_CTX::server() -> SSL_CTX = "moonbitlang_async_tls_server_ctx"
 let client_ctx : SSL_CTX = {
   load_openssl()
   let ctx = SSL_CTX::client()
-  guard not(ctx.is_null()) else {
-    abort("failed to initialize SSL client context")
-  }
+  guard !ctx.is_null() else { abort("failed to initialize SSL client context") }
   ctx
 }
 
@@ -45,9 +43,7 @@ let client_ctx : SSL_CTX = {
 let server_ctx : SSL_CTX = {
   load_openssl()
   let ctx = SSL_CTX::server()
-  guard not(ctx.is_null()) else {
-    abort("failed to initialize SSL server context")
-  }
+  guard !ctx.is_null() else { abort("failed to initialize SSL server context") }
   ctx
 }
 
@@ -62,17 +58,17 @@ extern "C" fn SSL::new(ctx : SSL_CTX, rbio : BIO, wbio : BIO) -> SSL = "moonbitl
 
 ///|
 #cfg(not(platform="windows"))
-extern "C" fn SSL::connect(self : SSL) -> Int = "moonbitlang_async_tls_ssl_connect"
+extern "C" fn SSL::connect(self : SSL) -> Int32 = "moonbitlang_async_tls_ssl_connect"
 
 ///|
 #cfg(not(platform="windows"))
 #borrow(host)
-extern "C" fn SSL::set_host(self : SSL, host : Bytes) -> Int = "moonbitlang_async_tls_ssl_set_host"
+extern "C" fn SSL::set_host(self : SSL, host : Bytes) -> Int32 = "moonbitlang_async_tls_ssl_set_host"
 
 ///|
 #cfg(not(platform="windows"))
 #borrow(host)
-extern "C" fn SSL::set_sni(self : SSL, host : Bytes) -> Int = "moonbitlang_async_tls_ssl_set_sni"
+extern "C" fn SSL::set_sni(self : SSL, host : Bytes) -> Int32 = "moonbitlang_async_tls_ssl_set_sni"
 
 ///|
 #cfg(not(platform="windows"))
@@ -80,7 +76,7 @@ extern "C" fn SSL::set_verify(self : SSL, verify : Bool) = "moonbitlang_async_tl
 
 ///|
 #cfg(not(platform="windows"))
-extern "C" fn SSL::accept(self : SSL) -> Int = "moonbitlang_async_tls_ssl_accept"
+extern "C" fn SSL::accept(self : SSL) -> Int32 = "moonbitlang_async_tls_ssl_accept"
 
 ///|
 pub(all) enum X509FileType {
@@ -95,7 +91,7 @@ extern "C" fn SSL::use_certificate_file(
   self : SSL,
   file : Bytes,
   file_type : X509FileType,
-) -> Int = "moonbitlang_async_tls_ssl_use_certificate_file"
+) -> Int32 = "moonbitlang_async_tls_ssl_use_certificate_file"
 
 ///|
 #cfg(not(platform="windows"))
@@ -104,7 +100,7 @@ extern "C" fn SSL::use_private_key_file(
   self : SSL,
   file : Bytes,
   file_type : X509FileType,
-) -> Int = "moonbitlang_async_tls_ssl_use_private_key_file"
+) -> Int32 = "moonbitlang_async_tls_ssl_use_private_key_file"
 
 ///|
 #cfg(not(platform="windows"))
@@ -112,9 +108,9 @@ extern "C" fn SSL::use_private_key_file(
 extern "C" fn SSL::read(
   self : SSL,
   buf : FixedArray[Byte],
-  offset : Int,
-  len : Int,
-) -> Int = "moonbitlang_async_tls_ssl_read"
+  offset : Int32,
+  len : Int32,
+) -> Int32 = "moonbitlang_async_tls_ssl_read"
 
 ///|
 #cfg(not(platform="windows"))
@@ -122,13 +118,13 @@ extern "C" fn SSL::read(
 extern "C" fn SSL::write(
   self : SSL,
   buf : Bytes,
-  offset : Int,
-  len : Int,
-) -> Int = "moonbitlang_async_tls_ssl_write"
+  offset : Int32,
+  len : Int32,
+) -> Int32 = "moonbitlang_async_tls_ssl_write"
 
 ///|
 #cfg(not(platform="windows"))
-extern "C" fn SSL::shutdown(self : SSL) -> Int = "moonbitlang_async_tls_ssl_shutdown"
+extern "C" fn SSL::shutdown(self : SSL) -> Int32 = "moonbitlang_async_tls_ssl_shutdown"
 
 ///|
 #cfg(not(platform="windows"))
@@ -136,7 +132,7 @@ extern "C" fn SSL::free(self : SSL) = "moonbitlang_async_tls_ssl_free"
 
 ///|
 #cfg(not(platform="windows"))
-extern "C" fn SSL::get_error(self : SSL, ret : Int) -> Int = "moonbitlang_async_tls_ssl_get_error"
+extern "C" fn SSL::get_error(self : SSL, ret : Int32) -> Int32 = "moonbitlang_async_tls_ssl_get_error"
 
 ///|
 #cfg(not(platform="windows"))
@@ -161,7 +157,7 @@ const SSL_ERROR_ZERO_RETURN = 6
 ///|
 #cfg(not(platform="windows"))
 #borrow(buf)
-extern "C" fn err_get_error_ffi(buf : Bytes) -> Int = "moonbitlang_async_tls_get_error"
+extern "C" fn err_get_error_ffi(buf : Bytes) -> Int32 = "moonbitlang_async_tls_get_error"
 
 ///|
 #cfg(not(platform="windows"))
@@ -182,7 +178,7 @@ extern "C" fn BIO::get_endpoint(bio : BIO) -> Transport = "moonbitlang_async_tls
 
 ///|
 #cfg(not(platform="windows"))
-extern "C" fn BIO::set_flags(bio : BIO, flags : Int) = "moonbitlang_async_tls_bio_set_flags"
+extern "C" fn BIO::set_flags(bio : BIO, flags : Int32) = "moonbitlang_async_tls_bio_set_flags"
 
 ///|
 #cfg(not(platform="windows"))
@@ -203,7 +199,7 @@ const BIO_FLAGS_SHOULD_RETRY = 0x08
 
 ///|
 #cfg(not(platform="windows"))
-fn BIO::read(bio : BIO, dst : @c_buffer.Buffer, len : Int) -> Int {
+fn BIO::read(bio : BIO, dst : @c_buffer.Buffer, len : Int32) -> Int32 {
   let ep = bio.get_endpoint()
   match ep.state {
     Normal => ()
@@ -227,7 +223,7 @@ fn BIO::read(bio : BIO, dst : @c_buffer.Buffer, len : Int) -> Int {
 
 ///|
 #cfg(not(platform="windows"))
-fn BIO::write(bio : BIO, src : @c_buffer.Buffer, len : Int) -> Int {
+fn BIO::write(bio : BIO, src : @c_buffer.Buffer, len : Int32) -> Int32 {
   let ep = bio.get_endpoint()
   guard ep.state is Normal else { -1 }
   let end = ep.write_buf.start + ep.write_buf.len
@@ -279,7 +275,7 @@ fn[R : @io.Reader, W : @io.Writer] Tls::from_pair(
 
 ///|
 #cfg(not(platform="windows"))
-async fn Tls::handle_error(self : Tls, err : Int) -> Unit {
+async fn Tls::handle_error(self : Tls, err : Int32) -> Unit {
   match err {
     SSL_ERROR_WANT_READ => {
       self.transport.flush_write(flush_all=true)
@@ -311,36 +307,27 @@ async fn Tls::handle_error(self : Tls, err : Int) -> Unit {
 pub async fn[R : @io.Reader, W : @io.Writer] Tls::client_from_pair(
   r : R,
   w : W,
-  verify? : Bool = true,
+  verify~ : Bool = true,
   host? : String,
-  sni? : Bool = true,
+  sni~ : Bool = true,
 ) -> Tls {
   let self = Tls::from_pair(client_ctx, r, w, host~)
-  try {
-    if not(verify) {
-      self.ssl.set_verify(false)
-    }
-    if host is Some(host) {
-      let host = @encoding/utf8.encode(host)
-      guard self.ssl.set_host(host) > 0 else { raise TlsError(err_get_error()) }
-      if sni {
-        guard self.ssl.set_sni(host) > 0 else {
-          raise TlsError(err_get_error())
-        }
-      }
-    }
-    while self.ssl.connect() is ret && ret <= 0 {
-      self.handle_error(self.ssl.get_error(ret))
-    }
-    self.transport.flush_write(flush_all=true)
-  } catch {
-    err => {
-      self.close()
-      raise err
-    }
-  } noraise {
-    _ => self
+  errdefer self.close()
+  if !verify {
+    self.ssl.set_verify(false)
   }
+  if host is Some(host) {
+    let host = @utf8.encode(host)
+    guard self.ssl.set_host(host) > 0 else { raise TlsError(err_get_error()) }
+    if sni {
+      guard self.ssl.set_sni(host) > 0 else { raise TlsError(err_get_error()) }
+    }
+  }
+  while self.ssl.connect() is ret && ret <= 0 {
+    self.handle_error(self.ssl.get_error(ret))
+  }
+  self.transport.flush_write(flush_all=true)
+  self
 }
 
 ///|
@@ -363,28 +350,21 @@ pub async fn[R : @io.Reader, W : @io.Writer] Tls::server_from_pair(
   certificate_file~ : String,
   certificate_type~ : X509FileType,
 ) -> Tls {
-  let private_key_file = @encoding/utf8.encode(private_key_file)
-  let certificate_file = @encoding/utf8.encode(certificate_file)
+  let private_key_file = @utf8.encode(private_key_file)
+  let certificate_file = @utf8.encode(certificate_file)
   let self = Tls::from_pair(server_ctx, r, w, host=None)
-  try {
-    if self.ssl.use_certificate_file(certificate_file, certificate_type) != 1 {
-      raise TlsError(err_get_error())
-    }
-    if self.ssl.use_private_key_file(private_key_file, private_key_type) != 1 {
-      raise TlsError(err_get_error())
-    }
-    while self.ssl.accept() is ret && ret <= 0 {
-      self.handle_error(self.ssl.get_error(ret))
-    }
-    self.transport.flush_write(flush_all=true)
-  } catch {
-    err => {
-      self.close()
-      raise err
-    }
-  } noraise {
-    _ => self
+  errdefer self.close()
+  if self.ssl.use_certificate_file(certificate_file, certificate_type) != 1 {
+    raise TlsError(err_get_error())
   }
+  if self.ssl.use_private_key_file(private_key_file, private_key_type) != 1 {
+    raise TlsError(err_get_error())
+  }
+  while self.ssl.accept() is ret && ret <= 0 {
+    self.handle_error(self.ssl.get_error(ret))
+  }
+  self.transport.flush_write(flush_all=true)
+  self
 }
 
 ///|
@@ -418,7 +398,7 @@ pub async fn[Inner : @io.Reader + @io.Writer] Tls::server(
 
 ///|
 #cfg(not(platform="windows"))
-pub impl @io.Reader for Tls with _direct_read(self, buf, offset~, max_len~) {
+pub impl @io.Reader for Tls with fn _direct_read(self, buf, offset~, max_len~) {
   let n = while self.ssl.read(buf, offset, max_len) is ret {
     if ret > 0 {
       break ret
@@ -438,32 +418,32 @@ pub impl @io.Reader for Tls with _direct_read(self, buf, offset~, max_len~) {
       break 0
     }
     self.handle_error(err)
-  } else {
-    // imposible
+  } nobreak {
     0
   }
+  // imposible
   self.transport.flush_write(flush_all=true)
   n
 }
 
 ///|
 #cfg(not(platform="windows"))
-pub impl @io.Reader for Tls with _get_internal_buffer(self) {
+pub impl @io.Reader for Tls with fn _get_internal_buffer(self) {
   self.read_buf
 }
 
 ///|
 #cfg(not(platform="windows"))
-pub impl @io.Writer for Tls with write_once(self, buf, offset~, len~) {
+pub impl @io.Writer for Tls with fn write_once(self, buf, offset~, len~) {
   let n = while self.ssl.write(buf, offset, len) is ret {
     if ret > 0 {
       break ret
     }
     self.handle_error(self.ssl.get_error(ret))
-  } else {
-    // imposible
+  } nobreak {
     0
   }
+  // imposible
   self.transport.flush_write(flush_all=true)
   n
 }
@@ -516,7 +496,7 @@ pub async fn Tls::shutdown(self : Tls) -> Unit {
   while self.ssl.shutdown() is ret && ret < 0 {
     let err = self.ssl.get_error(ret)
     self.handle_error(err)
-  } else {
+  } nobreak {
     self.transport.flush_write(flush_all=true)
   }
 }
@@ -528,3 +508,19 @@ let _unused : Unit = {
   ignore(@os_error.check_errno)
   ignore(@os_string.encode)
 }
+
+///|
+#cfg(not(platform="windows"))
+pub extend Tls with @io.Reader::{
+  read,
+  drop,
+  read_all,
+  read_some,
+  read_until,
+  read_exactly,
+}
+
+///|
+#cfg(not(platform="windows"))
+#warnings("-deprecated")
+pub extend Tls with @io.Writer::{write, write_once, write_reader, write_string}

@@ -14,7 +14,7 @@
 
 ///|
 async fn main {
-  @socket.TcpServer::new(@socket.Addr::parse("0.0.0.0:4200")).run_forever(fn(
+  @socket.TcpServer::new(@socket.Addr::parse("0.0.0.0:4200")).run_forever(async fn(
     conn,
     _,
   ) {

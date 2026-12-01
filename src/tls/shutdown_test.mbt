@@ -14,11 +14,11 @@
 
 ///|
 async test "peer close connection" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     // server
     let server = @socket.TcpServer::new(@socket.Addr::parse("127.0.0.1:0"))
     let addr = server.addr()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer server.close()
       let (conn, _) = server.accept()
       defer conn.close()
@@ -40,7 +40,7 @@ async test "peer close connection" {
     // the underlying TCP connection will be reset,
     // due to pending data in the recv buffer.
     // Read something before closing the connection solves the problem.
-    inspect(@encoding/utf8.decode(client.read_exactly(4)), content="1234")
+    inspect(@utf8.decode(client.read_exactly(4)), content="1234")
     client.write("abcd")
     // close the underlying connection directly
   })

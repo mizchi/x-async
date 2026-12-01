@@ -16,14 +16,23 @@ pub let stdout : Output
 
 // Types and methods
 type Input
-pub fn Input::fd(Self) -> Int
+pub async fn Input::drop(Self, Int32) -> Int32
+pub fn Input::fd(Self) -> Int32
+pub async fn Input::read(Self, FixedArray[Byte], offset? : Int32, max_len? : Int32) -> Int32
+pub async fn Input::read_all(Self) -> &@io.Data
+pub async fn Input::read_exactly(Self, Int32) -> Bytes
+pub async fn Input::read_some(Self, max_len? : Int32) -> Bytes?
+pub async fn Input::read_until(Self, StringView) -> String?
 pub impl @io.Reader for Input
 
 type Output
-pub fn Output::fd(Self) -> Int
+pub fn Output::fd(Self) -> Int32
+pub async fn Output::write(Self, &@io.Data) -> Unit
+pub async fn Output::write_once(Self, Bytes, offset~ : Int32, len~ : Int32) -> Int32
+pub async fn Output::write_reader(Self, &@io.Reader) -> Unit
+pub async fn Output::write_string(Self, StringView, encoding~ : @io.Encoding) -> Unit
 pub impl @io.Writer for Output
 
 // Type aliases
 
 // Traits
-

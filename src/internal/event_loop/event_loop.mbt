@@ -25,15 +25,15 @@ pub const IS_WINDOWS : Bool = true
 priv struct EventLoop {
   poll : Instance
   fds : Map[@fd_util.Fd, IoHandle]
-  pids : Map[Int, @coroutine.Coroutine]
+  pids : Map[Int32, @coroutine.Coroutine]
   notify_recv : @fd_util.Fd
   notify_send : @fd_util.Fd
-  max_worker_count : Int
-  mut job_id : Int
+  max_worker_count : Int32
+  mut job_id : Int32
   job_queue : @deque.Deque[QueuedJob]
   idle_workers : @deque.Deque[Worker]
-  running_workers : Map[Int, Worker]
-  jobs : Map[Int, @coroutine.Coroutine]
+  running_workers : Map[Int32, Worker]
+  jobs : Map[Int32, @coroutine.Coroutine]
   timers : @sorted_set.SortedSet[Timer]
 }
 
@@ -42,23 +42,23 @@ priv struct EventLoop {
 priv struct EventLoop {
   poll : Instance
   fds : Map[@fd_util.Fd, IoHandle]
-  max_worker_count : Int
-  mut job_id : Int
+  max_worker_count : Int32
+  mut job_id : Int32
   job_queue : @deque.Deque[QueuedJob]
   idle_workers : @deque.Deque[Worker]
-  running_workers : Map[Int, Worker]
-  jobs : Map[Int, @coroutine.Coroutine]
+  running_workers : Map[Int32, Worker]
+  jobs : Map[Int32, @coroutine.Coroutine]
   timers : @sorted_set.SortedSet[Timer]
 }
 
 ///|
 priv struct QueuedJob {
-  job_id : Int
+  job_id : Int32
   job : Job
 }
 
 ///|
-let curr_loop : Ref[EventLoop?] = @ref.new(None)
+let curr_loop : Ref[EventLoop?] = Ref(None)
 
 ///|
 priv struct EventLoopHook {
@@ -71,7 +71,7 @@ let hooks : Array[EventLoopHook] = []
 
 ///|
 fn register_hook(init? : () -> Unit raise, exit? : () -> Unit raise) -> Unit {
-  hooks.push({ init, exit })
+  hooks.push({ init, exit, })
 }
 
 ///|
@@ -83,12 +83,12 @@ fn EventLoop::new() -> EventLoop raise {
     write_end_is_async=false,
     context="initialze runtime",
   )
-  poll.register(notify_recv, prev_events=NoEvent, new_events=ReadEvent) catch {
-    err => {
+  {
+    errdefer {
       @fd_util.close(notify_recv, kind=Pipe, context="initialize runtime")
       @fd_util.close(notify_send, kind=Pipe, context="initialize runtime")
-      raise err
     }
+    poll.register(notify_recv, prev_events=NoEvent, new_events=ReadEvent)
   }
   init_thread_pool_ffi(notify_send)
   {
@@ -99,11 +99,11 @@ fn EventLoop::new() -> EventLoop raise {
     notify_send,
     max_worker_count: 1024,
     job_id: 0,
-    job_queue: @deque.new(),
-    idle_workers: @deque.new(),
+    job_queue: Deque([]),
+    idle_workers: Deque([]),
     running_workers: {},
     jobs: {},
-    timers: @sorted_set.new(),
+    timers: SortedSet([]),
   }
 }
 
@@ -154,7 +154,7 @@ fn EventLoop::destroy(evloop : EventLoop) -> Unit {
 
 ///|
 pub fn with_event_loop(f : async () -> Unit) -> Unit raise {
-  guard curr_loop.val is None
+  guard! curr_loop.val is None
   let evloop = EventLoop::new()
   defer evloop.destroy()
   curr_loop.val = Some(evloop)
@@ -172,7 +172,7 @@ pub fn with_event_loop(f : async () -> Unit) -> Unit raise {
 }
 
 ///|
-fn EventLoop::wait_for_event(self : EventLoop) -> Int raise {
+fn EventLoop::wait_for_event(self : EventLoop) -> Int32 raise {
   let timeout = if @coroutine.has_immediately_ready_task() {
     0
   } else if self.timers.iter().head() is Some(timer) {
@@ -196,8 +196,8 @@ fn EventLoop::wait_for_event(self : EventLoop) -> Int raise {
 }
 
 ///|
-fn EventLoop::handle_completed_job(self : Self, job_id : Int) -> Unit {
-  guard self.running_workers.get(job_id) is Some(worker)
+fn EventLoop::handle_completed_job(self : Self, job_id : Int32) -> Unit {
+  guard! self.running_workers.get(job_id) is Some(worker)
   self.running_workers.remove(job_id)
   match self.job_queue.pop_front() {
     None => {
@@ -229,8 +229,8 @@ fn EventLoop::poll(self : Self) -> Unit raise {
     } else if fd == self.notify_recv {
       while fetch_completion_ffi(self.notify_recv) is job_id && job_id >= 0 {
         self.handle_completed_job(job_id)
-      } else {
-        if not(@os_error.is_nonblocking_io_error()) {
+      } nobreak {
+        if !@os_error.is_nonblocking_io_error() {
           @os_error.check_errno("runtime internal: failed to get completed job")
         }
       }
@@ -284,7 +284,7 @@ fn EventLoop::cleanup(self : Self) -> Unit raise {
     if handle.write is Some(coro) {
       coro.cancel()
     }
-    if not(handle.events is NoEvent) {
+    if !(handle.events is NoEvent) {
       // if `poll_register` fails, `handle.events` may be `NoEvent`,
       // in this case we have never added it to the poller,
       // so we must not remove it from the poller here
@@ -337,32 +337,28 @@ fn EventLoop::cleanup(self : Self) -> Unit raise {
 
 ///|
 fn EventLoop::run_forever(self : Self) -> Unit raise {
-  try {
-    while not(@coroutine.no_more_work() && self.running_workers.is_empty()) {
-      self.poll() catch {
-        @os_error.OSError(_) as err if err.is_EINTR() => continue
-        err => raise err
-      }
+  errdefer {
+    self.cleanup()
+    // In case the event loop has encountered some fatal error,
+    // propagate the error to relevant coroutines.
+    while !@coroutine.no_more_work() {
       @coroutine.reschedule()
     }
-  } catch {
-    err => {
-      self.cleanup()
-      // In case the event loop has encountered some fatal error,
-      // propagate the error to relevant coroutines.
-      while not(@coroutine.no_more_work()) {
-        @coroutine.reschedule()
-      }
-      raise err
+  }
+  while !(@coroutine.no_more_work() && self.running_workers.is_empty()) {
+    self.poll() catch {
+      @os_error.OSError(_) as err if err.is_EINTR() => continue
+      err => raise err
     }
+    @coroutine.reschedule()
   }
 }
 
 ///|
-pub async fn sleep(duration : Int) -> Unit {
-  guard curr_loop.val is Some(evloop)
+pub async fn sleep(duration : Int32) -> Unit {
+  guard! curr_loop.val is Some(evloop)
   let timer = Timer::new(duration, @coroutine.current_coroutine())
-  evloop.timers.add(timer)
+  evloop.timers.insert(timer)
   defer evloop.timers.remove(timer)
   @coroutine.suspend()
 }
@@ -378,8 +374,8 @@ priv enum CancellationStatus {
 ///|
 async fn EventLoop::wait_for_job(
   evloop : EventLoop,
-  job_id : Int,
-  cancel? : (Int) -> CancellationStatus raise,
+  job_id : Int32,
+  cancel? : (Int32) -> CancellationStatus raise,
 ) -> Unit {
   evloop.jobs[job_id] = @coroutine.current_coroutine()
   defer evloop.jobs.remove(job_id)
@@ -389,7 +385,7 @@ async fn EventLoop::wait_for_job(
     Some(cancel_func) =>
       @coroutine.suspend() catch {
         err =>
-          for {
+          while true {
             let status = cancel_func(job_id) catch {
               err =>
                 @coroutine.protect_from_cancel(() => {
@@ -422,21 +418,21 @@ async fn EventLoop::wait_for_job(
 }
 
 ///|
-extern "C" fn errno_is_cancelled(errno : Int) -> Bool = "moonbitlang_async_errno_is_cancelled"
+extern "C" fn errno_is_cancelled(errno : Int32) -> Bool = "moonbitlang_async_errno_is_cancelled"
 
 ///|
 async fn perform_job_in_worker(
   job : Job,
   context~ : String,
-  cancel? : (Int) -> CancellationStatus raise,
-) -> Int {
+  cancel? : (Int32) -> CancellationStatus raise,
+) -> Int32 {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   let job_id = evloop.job_id
   evloop.job_id += 1
   match evloop.idle_workers.pop_front() {
     None if evloop.running_workers.length() > evloop.max_worker_count =>
-      evloop.job_queue.push_back({ job_id, job })
+      evloop.job_queue.push_back({ job_id, job, })
     None => {
       let worker = Worker::spawn(job_id, job)
       evloop.running_workers[job_id] = worker
@@ -461,7 +457,7 @@ async fn perform_job_in_worker(
 ///|
 fn EventLoop::cancel_job_in_worker(
   evloop : EventLoop,
-  job_id : Int,
+  job_id : Int32,
   context~ : String,
 ) -> CancellationStatus raise {
   if evloop.running_workers.get(job_id) is Some(worker) {

@@ -13,11 +13,12 @@
 // limitations under the License.
 
 ///|
+#warnings("-fragile_catch_all")
 async test "protect_from_cancel" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
-      @async.protect_from_cancel(fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    root.spawn_bg(async fn() {
+      @async.protect_from_cancel(async fn() {
         @async.sleep(400) catch {
           err => {
             log.write_string("critial job cancelled with error \{err}\n")
@@ -34,7 +35,7 @@ async test "protect_from_cancel" {
       @async.sleep(200)
       log.write_string("non-critial part of job finished\n")
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @async.sleep(400) catch {
         err => {
           log.write_string("non-critial job cancelled with error \{err}\n")
@@ -61,32 +62,38 @@ async test "protect_from_cancel" {
 
 ///|
 async test "protect_from_cancel wait" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(fn() {
-        @async.sleep(200)
-        log.write_string("200ms tick\n")
-        @async.sleep(200)
-        log.write_string("400ms tick\n")
-      })
-      @async.with_task_group(fn(group) {
-        group.spawn_bg(fn() {
-          @async.sleep(300)
-          log.write_string(
-            "trying to cancel the group containing critial job\n",
-          )
-          raise Err
-        })
-        @async.protect_from_cancel(fn() {
-          @async.sleep(500)
-          log.write_string("critial job finished\n")
-        })
-      }) catch {
-        _ => ()
-      }
-      log.write_string("task group containing critical job finished\n")
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          root.spawn_bg(async fn() {
+            @async.sleep(200)
+            log.write_string("200ms tick\n")
+            @async.sleep(200)
+            log.write_string("400ms tick\n")
+          })
+          @async.with_task_group(async fn(group) {
+            group.spawn_bg(async fn() {
+              @async.sleep(300)
+              log.write_string(
+                "trying to cancel the group containing critial job\n",
+              )
+              raise Err
+            })
+            @async.protect_from_cancel(async fn() {
+              @async.sleep(500)
+              log.write_string("critial job finished\n")
+            })
+          }) catch {
+            _ => ()
+          }
+          log.write_string("task group containing critical job finished\n")
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
@@ -103,16 +110,16 @@ async test "protect_from_cancel wait" {
 
 ///|
 async test "protect_from_cancel with_timeout" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    root.spawn_bg(async fn() {
       @async.sleep(200)
       log.write_string("200ms tick\n")
       @async.sleep(200)
       log.write_string("400ms tick\n")
     })
-    @async.with_timeout_opt(300, fn() {
-      @async.protect_from_cancel(fn() {
+    @async.with_timeout_opt(300, async fn() {
+      @async.protect_from_cancel(async fn() {
         @async.sleep(500)
         log.write_string("critial job finished\n")
       })
@@ -134,23 +141,29 @@ async test "protect_from_cancel with_timeout" {
 
 ///|
 async test "protect_from_cancel fail" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) -> Unit {
-      root.spawn_bg(fn() {
-        @async.sleep(200)
-        log.write_string("200ms tick\n")
-        @async.sleep(200)
-        log.write_string("400ms tick\n")
-      })
-      @async.with_timeout(300, fn() {
-        @async.protect_from_cancel(fn() {
-          @async.sleep(500)
-          log.write_string("critial job fail\n")
-          raise Err
-        })
-      })
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) -> Unit {
+          root.spawn_bg(async fn() {
+            @async.sleep(200)
+            log.write_string("200ms tick\n")
+            @async.sleep(200)
+            log.write_string("400ms tick\n")
+          })
+          @async.with_timeout(300, async fn() {
+            @async.protect_from_cancel(async fn() {
+              @async.sleep(500)
+              log.write_string("critial job fail\n")
+              raise Err
+            })
+          })
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
@@ -158,24 +171,24 @@ async test "protect_from_cancel fail" {
       #|200ms tick
       #|400ms tick
       #|critial job fail
-      #|Err(Err)
+      #|Err(<moonbitlang/async_blackbox_test.Err.Err: ...>)
     ),
   )
 }
 
 ///|
 async test "protect_from_cancel nested1" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    root.spawn_bg(async fn() {
       @async.sleep(200)
       log.write_string("200ms tick\n")
       @async.sleep(200)
       log.write_string("400ms tick\n")
     })
-    @async.with_timeout_opt(300, fn() {
-      @async.protect_from_cancel(fn() {
-        @async.protect_from_cancel(fn() {
+    @async.with_timeout_opt(300, async fn() {
+      @async.protect_from_cancel(async fn() {
+        @async.protect_from_cancel(async fn() {
           @async.sleep(500)
           log.write_string("critial job finished\n")
         })
@@ -198,9 +211,9 @@ async test "protect_from_cancel nested1" {
 
 ///|
 async test "protect_from_cancel nested2" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    root.spawn_bg(async fn() {
       @async.sleep(200)
       log.write_string("200ms tick\n")
       @async.sleep(200)
@@ -208,9 +221,9 @@ async test "protect_from_cancel nested2" {
       @async.sleep(200)
       log.write_string("600ms tick\n")
     })
-    @async.with_timeout_opt(100, fn() {
-      @async.protect_from_cancel(fn() {
-        @async.protect_from_cancel(fn() {
+    @async.with_timeout_opt(100, async fn() {
+      @async.protect_from_cancel(async fn() {
+        @async.protect_from_cancel(async fn() {
           @async.sleep(300)
           log.write_string("inner critial job finished\n")
         })
@@ -236,25 +249,32 @@ async test "protect_from_cancel nested2" {
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "protect_from_cancel in cancellation handler" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(no_wait=true, fn() {
-        @async.sleep(400) catch {
-          err => {
-            log.write_string("cancelled with error \{err}\n")
-            @async.protect_from_cancel(fn() {
-              @async.sleep(200)
-              log.write_string("critial cancellation handler terminated\n")
-            })
-            raise err
-          }
-        }
-      })
-      @async.sleep(200)
-      log.write_string("start cancellation\n")
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          root.spawn_bg(no_wait=true, async fn() {
+            @async.sleep(400) catch {
+              err => {
+                log.write_string("cancelled with error \{err}\n")
+                @async.protect_from_cancel(async fn() {
+                  @async.sleep(200)
+                  log.write_string("critial cancellation handler terminated\n")
+                })
+                raise err
+              }
+            }
+          })
+          @async.sleep(200)
+          log.write_string("start cancellation\n")
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
@@ -268,22 +288,23 @@ async test "protect_from_cancel in cancellation handler" {
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "cancel while scheduled" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       for _ in 0..<2 {
         @async.sleep(200)
         log.write_string("tick\n")
       }
     })
-    let task1 = root.spawn(allow_failure=true, fn() {
+    let task1 = root.spawn(allow_failure=true, async fn() {
       // after calling `pause`, current coroutine would be in `run_later`,
       // and it will receive cancellation in this situation
       @async.pause() catch {
         err => {
           log.write_string("`pause` cancelled with \{err}\n")
-          @async.protect_from_cancel(fn() {
+          @async.protect_from_cancel(async fn() {
             // Now, due to `protect_from_cancel`,
             // we are allowed to suspend inside cancellation handler.
             // However, since current coroutine is still in `run_later`,
@@ -312,31 +333,37 @@ async test "cancel while scheduled" {
 
 ///|
 async test "error in async cancel" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    root.spawn_bg(async fn() {
       for _ in 0..<2 {
         @async.sleep(300)
         log.write_string("tick\n")
       }
     })
-    log.write_object(
-      try? @async.with_task_group(fn(group) {
-        group.spawn_bg(no_wait=true, allow_failure=true, fn() {
-          @async.sleep(1000) catch {
-            _ => {
-              log.write_string("performing async cleanup\n")
-              @async.protect_from_cancel(fn() {
-                @async.sleep(300)
-                log.write_string("raising error from async cleanup\n")
-                raise Err
-              })
-            }
-          }
-        })
-        @async.sleep(150)
-        log.write_string("main task of inner group done\n")
-      }),
+    log.write_string(
+      @debug.to_string(
+        Ok(
+          @async.with_task_group(async fn(group) {
+            group.spawn_bg(no_wait=true, allow_failure=true, async fn() {
+              @async.sleep(1000) catch {
+                _ => {
+                  log.write_string("performing async cleanup\n")
+                  @async.protect_from_cancel(async fn() {
+                    @async.sleep(300)
+                    log.write_string("raising error from async cleanup\n")
+                    raise Err
+                  })
+                }
+              }
+            })
+            @async.sleep(150)
+            log.write_string("main task of inner group done\n")
+          }),
+        ) catch {
+          error => Err(error)
+        },
+      ),
     )
     log.write_string("\ngroup terminates\n")
   })

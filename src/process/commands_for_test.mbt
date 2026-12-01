@@ -39,17 +39,17 @@ let ls : String = if is_windows { "Get-ChildItem -Name" } else { "ls" }
 ///|
 fn make_test_prog(name : String) -> @async.Lazy[String] {
   @async.lazy_init(() => {
-    let code = @process.run("moon", [
+    let (code, output) = @process.collect_output_merged("moon", [
       "build",
-      "-C",
-      "src/process/test_programs",
+      "--target-dir",
+      "_build/test-programs",
       "src/process/test_programs/\{name}",
       "--debug",
     ])
     if code != 0 {
-      fail("failed to build test program `\{name}`: \{code}")
+      fail("failed to build test program `\{name}` (\{code}): \{output.text()}")
     }
-    "src/process/test_programs/_build/native/debug/build/\{name}/\{name}.exe"
+    "./_build/test-programs/native/debug/build/moonbitlang/test_programs_for_process/\{name}/\{name}.exe"
   })
 }
 

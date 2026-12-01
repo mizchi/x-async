@@ -42,19 +42,19 @@ extern "C" fn Instance::destroy(self : Instance) = "moonbitlang_async_poll_destr
 extern "C" fn Instance::register_ffi(
   self : Instance,
   fd : @fd_util.Fd,
-  prev_events~ : Int,
-  new_events~ : Int,
+  prev_events~ : Int32,
+  new_events~ : Int32,
   oneshot~ : Bool,
-) -> Int = "moonbitlang_async_poll_register"
+) -> Int32 = "moonbitlang_async_poll_register"
 
 ///|
 #cfg(not(platform="windows"))
 fn Instance::register(
   self : Instance,
   fd : @fd_util.Fd,
-  prev_events~ : Int,
-  new_events~ : Int,
-  oneshot? : Bool = false,
+  prev_events~ : Int32,
+  new_events~ : Int32,
+  oneshot~ : Bool = false,
 ) -> Unit raise {
   if self.register_ffi(fd, prev_events~, new_events~, oneshot~) < 0 {
     @os_error.check_errno("poll_register")
@@ -63,7 +63,10 @@ fn Instance::register(
 
 ///|
 #cfg(platform="windows")
-extern "C" fn Instance::register_ffi(self : Instance, fd : @fd_util.Fd) -> Int = "moonbitlang_async_poll_register"
+extern "C" fn Instance::register_ffi(
+  self : Instance,
+  fd : @fd_util.Fd,
+) -> Int32 = "moonbitlang_async_poll_register"
 
 ///|
 #cfg(platform="windows")
@@ -75,12 +78,12 @@ fn Instance::register(self : Instance, fd : @fd_util.Fd) -> Unit raise {
 
 ///|
 #cfg(not(platform="windows"))
-extern "C" fn Instance::register_pid_ffi(self : Instance, pid : Int) -> Int = "moonbitlang_async_poll_register_pid"
+extern "C" fn Instance::register_pid_ffi(self : Instance, pid : Int32) -> Int32 = "moonbitlang_async_poll_register_pid"
 
 ///|
 #cfg(not(platform="windows"))
 priv enum RegisterPidResult {
-  Running(Int)
+  Running(Int32)
   Stopped
 }
 
@@ -88,7 +91,7 @@ priv enum RegisterPidResult {
 #cfg(not(platform="windows"))
 fn Instance::register_pid(
   self : Instance,
-  pid : Int,
+  pid : Int32,
 ) -> RegisterPidResult raise {
   let ret = self.register_pid_ffi(pid)
   if ret >= 0 {
@@ -106,15 +109,15 @@ fn Instance::register_pid(
 extern "C" fn Instance::remove_ffi(
   self : Instance,
   fd : @fd_util.Fd,
-  events~ : Int,
-) -> Int = "moonbitlang_async_poll_remove"
+  events~ : Int32,
+) -> Int32 = "moonbitlang_async_poll_remove"
 
 ///|
 #cfg(not(platform="windows"))
 fn Instance::remove(
   self : Instance,
   fd : @fd_util.Fd,
-  events~ : Int,
+  events~ : Int32,
 ) -> Unit raise {
   if 0 != self.remove_ffi(fd, events~) {
     @os_error.check_errno("poll_remove")
@@ -125,12 +128,12 @@ fn Instance::remove(
 #cfg(not(platform="windows"))
 extern "C" fn Instance::remove_pid_ffi(
   self : Instance,
-  pid_handle : Int,
-) -> Int = "moonbitlang_async_poll_remove_pid"
+  pid_handle : Int32,
+) -> Int32 = "moonbitlang_async_poll_remove_pid"
 
 ///|
 #cfg(not(platform="windows"))
-fn Instance::remove_pid(self : Instance, pid_handle : Int) -> Unit {
+fn Instance::remove_pid(self : Instance, pid_handle : Int32) -> Unit {
   if 0 != self.remove_pid_ffi(pid_handle) {
     @os_error.check_errno("poll_remove_pid") catch {
       err => abort(err.to_string())
@@ -143,14 +146,14 @@ fn Instance::remove_pid(self : Instance, pid_handle : Int) -> Unit {
 priv type Event
 
 ///|
-extern "C" fn get_event(index : Int) -> Event = "moonbitlang_async_event_list_get"
+extern "C" fn get_event(index : Int32) -> Event = "moonbitlang_async_event_list_get"
 
 ///|
 extern "C" fn Event::fd(self : Event) -> @fd_util.Fd = "moonbitlang_async_event_get_fd"
 
 ///|
 #cfg(not(platform="windows"))
-extern "C" fn Event::events(self : Event) -> Int = "moonbitlang_async_event_get_events"
+extern "C" fn Event::events(self : Event) -> Int32 = "moonbitlang_async_event_get_events"
 
 ///|
 #cfg(platform="windows")
@@ -158,7 +161,7 @@ extern "C" fn Event::io_result(self : Event) -> IoResult = "moonbitlang_async_ev
 
 ///|
 #cfg(platform="windows")
-extern "C" fn Event::bytes_transferred(self : Event) -> Int = "moonbitlang_async_event_get_bytes_transferred"
+extern "C" fn Event::bytes_transferred(self : Event) -> Int32 = "moonbitlang_async_event_get_bytes_transferred"
 
 ///|
-extern "C" fn Instance::wait(self : Instance, timeout~ : Int) -> Int = "moonbitlang_async_poll_wait"
+extern "C" fn Instance::wait(self : Instance, timeout~ : Int32) -> Int32 = "moonbitlang_async_poll_wait"

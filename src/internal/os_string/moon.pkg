@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/async/internal/c_buffer",
+}
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/encoding/utf8",
+}
+
+options(
+  "native-stub": [ "stub.c" ],
+  targets: { "os_string.mbt": [ "native" ] },
+)
