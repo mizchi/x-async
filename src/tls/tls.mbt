@@ -13,12 +13,16 @@
 // limitations under the License.
 
 ///|
+#warnings("-deprecated_syntax")
+#derive(Show, ToJson)
 pub suberror TlsError {
   TlsError(String)
-} derive(Show, ToJson)
+}
 
 ///|
-pub suberror ConnectionClosed derive(Show, ToJson)
+#warnings("-deprecated_syntax")
+#derive(Show, ToJson)
+pub suberror ConnectionClosed
 
 ///|
 /// Create a TLS client that read from write to `inner`.
@@ -34,9 +38,9 @@ pub suberror ConnectionClosed derive(Show, ToJson)
 /// Server Name Indication (SNI) field of TLS will be set to `host`.
 pub async fn[Inner : @io.Reader + @io.Writer] Tls::client(
   inner : Inner,
-  verify? : Bool = true,
+  verify~ : Bool = true,
   host? : String,
-  sni? : Bool = true,
+  sni~ : Bool = true,
 ) -> Tls {
   Tls::client_from_pair(inner, inner, verify~, host?, sni~)
 }

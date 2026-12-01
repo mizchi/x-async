@@ -1,0 +1,33 @@
+import {
+  "moonbitlang/async/internal/event_loop",
+  "moonbitlang/async/internal/fd_util",
+  "moonbitlang/async/io",
+}
+
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/process",
+} for "test"
+
+#cfg(target = "wasm-gc")
+import {
+  "moonbitlang/async/wasi/cli/stderr" @wasiStderr,
+  "moonbitlang/async/wasi/cli/stdin" @wasiStdin,
+  "moonbitlang/async/wasi/cli/stdout" @wasiStdout,
+  "moonbitlang/async/wasi/io/streams",
+}
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/debug",
+} for "test"
+
+options(
+  targets: {
+    "stdio.mbt": [ "native" ],
+    "stdio_test.mbt": [ "native" ],
+    "stdio_wasm.mbt": [ "wasm" ],
+    "stdio_wasmgc.mbt": [ "wasm-gc" ],
+  },
+)

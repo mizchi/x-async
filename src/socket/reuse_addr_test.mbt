@@ -14,23 +14,24 @@
 
 ///|
 async test "reuse addr" {
-  let port = 4214
-  @async.with_task_group(group => {
-    group.spawn_bg(() => for _ in 0..<2 {
-      let server = @socket.TcpServer::new(
-        @socket.Addr::parse("127.0.0.1:\{port}"),
-        reuse_addr=true,
-      )
-      defer server.close()
-      let (conn, _) = server.accept()
-      defer conn.close()
-      conn.write("abcd")
-    })
-    @async.sleep(100)
-    for _ in 0..<2 {
-      let conn = @socket.Tcp::connect(@socket.Addr::parse("127.0.0.1:\{port}"))
+  let first = @socket.TcpServer::new(
+    @socket.Addr::parse("127.0.0.1:0"),
+    reuse_addr=true,
+  )
+  let addr = first.addr()
+  async fn exchange(server : @socket.TcpServer) {
+    defer server.close()
+    @async.with_task_group(group => {
+      group.spawn_bg(() => {
+        let (conn, _) = server.accept()
+        defer conn.close()
+        conn.write("abcd")
+      })
+      let conn = @socket.Tcp::connect(addr)
       defer conn.close()
       inspect(conn.read_all().text(), content="abcd")
-    }
-  })
+    })
+  }
+  exchange(first)
+  exchange(@socket.TcpServer::new(addr, reuse_addr=true))
 }

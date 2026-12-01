@@ -20,13 +20,11 @@ async test "UTF8 validation" {
     let addr = server.addr()
     group.spawn_bg(no_wait=true, () => {
       defer server.close()
-      for {
+      while true {
         let (conn, _) = server.accept()
-        let request = conn.read_request() catch {
-          err => {
-            conn.close()
-            raise err
-          }
+        let request = {
+          errdefer conn.close()
+          conn.read_request()
         }
         let ws = @websocket.from_http_server(request, conn)
         defer ws.close()
@@ -47,9 +45,15 @@ async test "UTF8 validation" {
     async fn send_bad_message(msg : Bytes) {
       let client = @websocket.connect("ws://localhost:\{addr.port()}")
       defer client.close()
-      client..start_message(Text)..write(msg)..end_message()
-      let result = try? client.recv().read_all().binary()
-      log.push("client: \{msg.to_array()} => \{result}")
+      client.start_message(Text)
+      client.write(msg)
+      client.end_message()
+      let result = Ok(client.recv().read_all().binary()) catch {
+        error => Err(error)
+      }
+      log.push(
+        "client: \{@debug.to_string(msg.to_array())} => \{@debug.to_string(result)}",
+      )
       @async.sleep(100)
     }
 
@@ -63,25 +67,25 @@ async test "UTF8 validation" {
     send_bad_message([0xf0, 0x80, 0x80, 0x79])
     send_bad_message([0xf0, 0x79, 0x80, 0x80])
   })
-  @json.inspect(log, content=[
-    "server failed with ProtocolError(\"Text message is not valid UTF8\") at byte 0",
-    "client: [b'\\x80'] => Err(ConnectionClosed(InvalidFramePayload, Some(\"Text message is not valid UTF8\")))",
-    "server failed with ProtocolError(\"Text message is not valid UTF8\") at byte 1",
-    "client: [b'\\x79', b'\\x80'] => Err(ConnectionClosed(InvalidFramePayload, Some(\"Text message is not valid UTF8\")))",
-    "server failed with ProtocolError(\"Text message is not valid UTF8\") at byte 2",
-    "client: [b'\\xC0', b'\\x80', b'\\x80'] => Err(ConnectionClosed(InvalidFramePayload, Some(\"Text message is not valid UTF8\")))",
-    "server failed with ProtocolError(\"Text message is not valid UTF8\") at byte 1",
-    "client: [b'\\xC0', b'\\x79'] => Err(ConnectionClosed(InvalidFramePayload, Some(\"Text message is not valid UTF8\")))",
-    "server failed with ProtocolError(\"Text message is not valid UTF8\") at byte 3",
-    "client: [b'\\xE0', b'\\x80', b'\\x80', b'\\x80'] => Err(ConnectionClosed(InvalidFramePayload, Some(\"Text message is not valid UTF8\")))",
-    "server failed with ProtocolError(\"Text message is not valid UTF8\") at byte 2",
-    "client: [b'\\xE0', b'\\x80', b'\\x79'] => Err(ConnectionClosed(InvalidFramePayload, Some(\"Text message is not valid UTF8\")))",
-    "server failed with ProtocolError(\"Text message is not valid UTF8\") at byte 4",
-    "client: [b'\\xF0', b'\\x80', b'\\x80', b'\\x80', b'\\x80'] => Err(ConnectionClosed(InvalidFramePayload, Some(\"Text message is not valid UTF8\")))",
-    "server failed with ProtocolError(\"Text message is not valid UTF8\") at byte 3",
-    "client: [b'\\xF0', b'\\x80', b'\\x80', b'\\x79'] => Err(ConnectionClosed(InvalidFramePayload, Some(\"Text message is not valid UTF8\")))",
-    "server failed with ProtocolError(\"Text message is not valid UTF8\") at byte 1",
-    "client: [b'\\xF0', b'\\x79', b'\\x80', b'\\x80'] => Err(ConnectionClosed(InvalidFramePayload, Some(\"Text message is not valid UTF8\")))",
+  @json.json_inspect(log, content=[
+    "server failed with ProtocolError(Text message is not valid UTF8) at byte 0",
+    "client: [0x80] => Err(<moonbitlang/async/websocket.WebSocketError.ConnectionClosed: ...>)",
+    "server failed with ProtocolError(Text message is not valid UTF8) at byte 1",
+    "client: [0x79, 0x80] => Err(<moonbitlang/async/websocket.WebSocketError.ConnectionClosed: ...>)",
+    "server failed with ProtocolError(Text message is not valid UTF8) at byte 2",
+    "client: [0xc0, 0x80, 0x80] => Err(<moonbitlang/async/websocket.WebSocketError.ConnectionClosed: ...>)",
+    "server failed with ProtocolError(Text message is not valid UTF8) at byte 1",
+    "client: [0xc0, 0x79] => Err(<moonbitlang/async/websocket.WebSocketError.ConnectionClosed: ...>)",
+    "server failed with ProtocolError(Text message is not valid UTF8) at byte 3",
+    "client: [0xe0, 0x80, 0x80, 0x80] => Err(<moonbitlang/async/websocket.WebSocketError.ConnectionClosed: ...>)",
+    "server failed with ProtocolError(Text message is not valid UTF8) at byte 2",
+    "client: [0xe0, 0x80, 0x79] => Err(<moonbitlang/async/websocket.WebSocketError.ConnectionClosed: ...>)",
+    "server failed with ProtocolError(Text message is not valid UTF8) at byte 4",
+    "client: [0xf0, 0x80, 0x80, 0x80, 0x80] => Err(<moonbitlang/async/websocket.WebSocketError.ConnectionClosed: ...>)",
+    "server failed with ProtocolError(Text message is not valid UTF8) at byte 3",
+    "client: [0xf0, 0x80, 0x80, 0x79] => Err(<moonbitlang/async/websocket.WebSocketError.ConnectionClosed: ...>)",
+    "server failed with ProtocolError(Text message is not valid UTF8) at byte 1",
+    "client: [0xf0, 0x79, 0x80, 0x80] => Err(<moonbitlang/async/websocket.WebSocketError.ConnectionClosed: ...>)",
   ])
 }
 
@@ -90,18 +94,22 @@ async test "UTF8 validation large message" {
   @async.with_task_group(group => {
     let server = @http.Server::new(@socket.Addr::parse("127.0.0.1:0"))
     let port = server.addr().port()
-    group.spawn_bg(no_wait=true, () => server.run_forever((req, _, conn) => {
-      let ws = @websocket.from_http_server(req, conn)
-      defer ws.close()
-      let msg = ws.recv()
-      inspect(msg.kind, content="Text")
-      ws..start_message(Text)..write_reader(msg)..end_message()
-    }))
+    group.spawn_bg(no_wait=true, () => {
+      server.run_forever((req, _, conn) => {
+        let ws = @websocket.from_http_server(req, conn)
+        defer ws.close()
+        let msg = ws.recv()
+        inspect(msg.kind, content="Text")
+        ws.start_message(Text)
+        ws.write_reader(msg)
+        ws.end_message()
+      })
+    })
     let client = @websocket.connect("ws://localhost:\{port}")
     defer client.close()
     @async.with_task_group(group => {
       let chunk_text = String::make(1024, '☺')
-      let chunk_bin = @encoding/utf8.encode(chunk_text)
+      let chunk_bin = @utf8.encode(chunk_text)
       group.spawn_bg(() => {
         client.start_message(Text)
         client.write("a")
@@ -111,12 +119,12 @@ async test "UTF8 validation large message" {
         client.end_message()
       })
       let reply = client.recv()
-      inspect(@encoding/utf8.decode(reply.read_exactly(1)), content="a")
+      inspect(@utf8.decode(reply.read_exactly(1)), content="a")
       for n = 0; n < 10240; n = n + chunk_bin.length() {
         let reply_chunk = reply.read_exactly(chunk_bin.length())
-        assert_eq(@encoding/utf8.decode(reply_chunk), chunk_text)
+        assert_eq(@utf8.decode(reply_chunk), chunk_text)
       }
-      inspect(reply.read_some(), content="None")
+      @debug.debug_inspect(reply.read_some(), content="None")
     })
   })
 }

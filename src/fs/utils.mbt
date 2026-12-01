@@ -16,7 +16,7 @@
 /// Get the kind of a file at `path`.
 /// If `path` is a symbolic link and `follow_symlink` is `true` (`true` by default),
 /// the kind of the target of the link will be returned.
-pub async fn kind(path : StringView, follow_symlink? : Bool = true) -> FileKind {
+pub async fn kind(path : StringView, follow_symlink~ : Bool = true) -> FileKind {
   match path {
     "test_directory" => return Directory
     "test_directory/file" => return Regular
@@ -39,8 +39,8 @@ pub async fn kind(path : StringView, follow_symlink? : Bool = true) -> FileKind 
 /// the timestamp of the target of `path` will be returned.
 pub async fn atime(
   path : StringView,
-  follow_symlink? : Bool = true,
-) -> (Int64, Int) {
+  follow_symlink~ : Bool = true,
+) -> (Int64, Int32) {
   @event_loop.file_time_by_path(path, follow_symlink~, context="@fs.atime()").atime()
 }
 
@@ -53,8 +53,8 @@ pub async fn atime(
 /// the timestamp of the target of `path` will be returned.
 pub async fn mtime(
   path : StringView,
-  follow_symlink? : Bool = true,
-) -> (Int64, Int) {
+  follow_symlink~ : Bool = true,
+) -> (Int64, Int32) {
   @event_loop.file_time_by_path(path, follow_symlink~, context="@fs.mtime()").mtime()
 }
 
@@ -67,8 +67,8 @@ pub async fn mtime(
 /// the timestamp of the target of `path` will be returned.
 pub async fn ctime(
   path : StringView,
-  follow_symlink? : Bool = true,
-) -> (Int64, Int) {
+  follow_symlink~ : Bool = true,
+) -> (Int64, Int32) {
   @event_loop.file_time_by_path(path, follow_symlink~, context="@fs.ctime()").ctime()
 }
 
@@ -140,6 +140,6 @@ pub async fn symlink(target~ : StringView, path : StringView) -> Unit {
 /// - users in the owner group of the file can read the file (`4`)
 /// - other users can do nothing to the file
 #cfg(not(platform="windows"))
-pub async fn chmod(path : StringView, mode : Int) -> Unit {
+pub async fn chmod(path : StringView, mode : Int32) -> Unit {
   @event_loop.chmod(path, mode, context="@fs.chmod()")
 }

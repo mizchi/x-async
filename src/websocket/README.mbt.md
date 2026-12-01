@@ -10,7 +10,7 @@ This module provides RFC 6455 compilant WebSocket client & server support for `m
 ## Quick Start
 
 ### WebSocket server
-```moonbit
+```moonbit nocheck
 // A simple WebSocket echo server that listen on path `/ws`,
 // and reply clients with whatever they send.
 
@@ -48,7 +48,7 @@ async fn websocket_echo_server(addr : @socket.Addr) -> Unit {
 ```
 
 ### WebSocket client
-```moonbit
+```moonbit nocheck
 ///|
 #cfg(target="native")
 async test "WebSocket client example" {
@@ -124,6 +124,7 @@ WebSocket close code.
 
 ```moonbit no-check
 ///|
+#derive(Show, Eq)
 pub(all) enum CloseCode {
   Normal // 1000
   GoingAway // 1001
@@ -136,7 +137,7 @@ pub(all) enum CloseCode {
   MissingExtension // 1010
   InternalError // 1011
   Other(UInt16)
-} derive(Show, Eq)
+}
 ```
 
 ### Error Types
@@ -144,11 +145,12 @@ pub(all) enum CloseCode {
 #### `WebSocketError`
 ```moonbit no-check
 ///|
+#derive(Show)
 suberror WebSocketError {
   // Connection was closed with specific code.
   // with an optional message for close reason.
   ConnectionClosed(CloseCode, String?)
   InvalidHandshake(String) // Handshake failed with detailed reason
   ProtocolError // Malformed frame
-} derive(Show)
+}
 ```

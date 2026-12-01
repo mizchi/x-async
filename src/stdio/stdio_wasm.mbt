@@ -16,44 +16,62 @@
 
 ///|
 /// WASI fd_write - write to a file descriptor
-fn wasi_fd_write(fd : Int, iovs_ptr : Int, iovs_len : Int, nwritten_ptr : Int) -> Int = "wasi_snapshot_preview1" "fd_write"
+fn wasi_fd_write(
+  fd : Int32,
+  iovs_ptr : Int32,
+  iovs_len : Int32,
+  nwritten_ptr : Int32,
+) -> Int32 = "wasi_snapshot_preview1" "fd_write"
 
 ///|
 /// WASI fd_read - read from a file descriptor
-fn wasi_fd_read(fd : Int, iovs_ptr : Int, iovs_len : Int, nread_ptr : Int) -> Int = "wasi_snapshot_preview1" "fd_read"
+fn wasi_fd_read(
+  fd : Int32,
+  iovs_ptr : Int32,
+  iovs_len : Int32,
+  nread_ptr : Int32,
+) -> Int32 = "wasi_snapshot_preview1" "fd_read"
 
 // Memory helpers
+
 ///|
-extern "wasm" fn wasm_memory_ptr(arr : FixedArray[Byte]) -> Int =
+#owned(arr)
+extern "wasm" fn wasm_memory_ptr(arr : FixedArray[Byte]) -> Int32 =
   #|(func (param i32) (result i32) local.get 0 i32.const 8 i32.add)
 
 ///|
-extern "wasm" fn wasm_i32_store(ptr : Int, val : Int) -> Unit =
+extern "wasm" fn wasm_i32_store(ptr : Int32, val : Int32) -> Unit =
   #|(func (param i32) (param i32) local.get 0 local.get 1 i32.store)
 
 ///|
-extern "wasm" fn wasm_i32_load(ptr : Int) -> Int =
+extern "wasm" fn wasm_i32_load(ptr : Int32) -> Int32 =
   #|(func (param i32) (result i32) local.get 0 i32.load)
 
 // Standard file descriptors
-let stdin_fd : Int = 0
-let stdout_fd : Int = 1
-let stderr_fd : Int = 2
+
+///|
+let stdin_fd : Int32 = 0
+
+///|
+let stdout_fd : Int32 = 1
+
+///|
+let stderr_fd : Int32 = 2
 
 ///|
 /// Input stream for reading from stdin
 pub struct Input {
-  fd : Int
+  fd : Int32
   read_buf : @io.ReaderBuffer
 }
 
 ///|
-pub impl @io.Reader for Input with _get_internal_buffer(self) {
+pub impl @io.Reader for Input with fn _get_internal_buffer(self) {
   self.read_buf
 }
 
 ///|
-pub impl @io.Reader for Input with _direct_read(self, buf, offset~, max_len~) {
+pub impl @io.Reader for Input with fn _direct_read(self, buf, offset~, max_len~) {
   let iov = FixedArray::make(8, b'\x00')
   let iov_ptr = wasm_memory_ptr(iov)
   let buf_ptr = wasm_memory_ptr(buf) + offset
@@ -75,11 +93,11 @@ pub impl @io.Reader for Input with _direct_read(self, buf, offset~, max_len~) {
 ///|
 /// Output stream for writing to stdout/stderr
 pub struct Output {
-  fd : Int
+  fd : Int32
 }
 
 ///|
-pub impl @io.Writer for Output with write_once(self, data, offset~, len~) {
+pub impl @io.Writer for Output with fn write_once(self, data, offset~, len~) {
   let buf = data.to_fixedarray()
   let iov = FixedArray::make(8, b'\x00')
   let iov_ptr = wasm_memory_ptr(iov)
@@ -101,12 +119,12 @@ pub impl @io.Writer for Output with write_once(self, data, offset~, len~) {
 
 ///|
 /// The standard input channel.
-pub let stdin : Input = { fd: stdin_fd, read_buf: @io.ReaderBuffer::new() }
+pub let stdin : Input = { fd: stdin_fd, read_buf: @io.ReaderBuffer::new(), }
 
 ///|
 /// The standard output channel.
-pub let stdout : Output = { fd: stdout_fd }
+pub let stdout : Output = { fd: stdout_fd, }
 
 ///|
 /// The standard error channel.
-pub let stderr : Output = { fd: stderr_fd }
+pub let stderr : Output = { fd: stderr_fd, }

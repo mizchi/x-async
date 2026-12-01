@@ -14,9 +14,9 @@
 
 ///|
 priv struct Scheduler {
-  mut coro_id : Int
+  mut coro_id : Int32
   mut curr_coro : Coroutine?
-  mut blocking : Int
+  mut blocking : Int32
   run_later : @deque.Deque[Coroutine]
 }
 
@@ -25,7 +25,7 @@ let scheduler : Scheduler = {
   coro_id: 0,
   curr_coro: None,
   blocking: 0,
-  run_later: @deque.new(),
+  run_later: Deque([]),
 }
 
 ///|
@@ -58,7 +58,7 @@ pub fn reschedule() -> Unit {
     coro.state = Running
     let last_coro = scheduler.curr_coro
     scheduler.curr_coro = Some(coro)
-    if coro.cancelled && not(coro.shielded) {
+    if coro.cancelled && !coro.shielded {
       err_cont(Cancelled)
     } else {
       ok_cont(())

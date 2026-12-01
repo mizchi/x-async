@@ -8,15 +8,15 @@ import {
 }
 
 // Values
-pub async fn collect_output(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, cwd? : String) -> (Int, &@io.Data, &@io.Data)
+pub async fn collect_output(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, cwd? : String) -> (Int32, &@io.Data, &@io.Data)
 
-pub async fn collect_output_merged(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, cwd? : String) -> (Int, &@io.Data)
+pub async fn collect_output_merged(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, cwd? : String) -> (Int32, &@io.Data)
 
-pub async fn collect_stderr(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, stdout? : &ProcessOutput, cwd? : String) -> (Int, &@io.Data)
+pub async fn collect_stderr(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, stdout? : &ProcessOutput, cwd? : String) -> (Int32, &@io.Data)
 
-pub async fn collect_stdout(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, stderr? : &ProcessOutput, cwd? : String) -> (Int, &@io.Data)
+pub async fn collect_stdout(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, stderr? : &ProcessOutput, cwd? : String) -> (Int32, &@io.Data)
 
-pub fn graceful_cancel(timeout~ : Int) -> CancellationHandler
+pub fn graceful_cancel(timeout~ : Int32) -> CancellationHandler
 
 pub fn hard_cancel() -> CancellationHandler
 
@@ -24,29 +24,37 @@ pub fn read_from_process() -> (ReadFromProcess, &ProcessOutput) raise
 
 pub async fn redirect_from_file(String) -> &ProcessInput
 
-pub async fn redirect_to_file(String, append? : Bool, create? : Int, truncate? : Bool) -> &ProcessOutput
+pub async fn redirect_to_file(String, append? : Bool, create? : Int32, truncate? : Bool) -> &ProcessOutput
 
-pub async fn run(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, stdout? : &ProcessOutput, stderr? : &ProcessOutput, cwd? : String, cancel_handler? : CancellationHandler) -> Int
+pub async fn run(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, stdout? : &ProcessOutput, stderr? : &ProcessOutput, cwd? : String, cancel_handler? : CancellationHandler) -> Int32
 
-pub async fn spawn_orphan(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, stdout? : &ProcessOutput, stderr? : &ProcessOutput, cwd? : String) -> Int
+pub async fn spawn_orphan(String, Array[String], extra_env? : Map[String, String], inherit_env? : Bool, stdin? : &ProcessInput, stdout? : &ProcessOutput, stderr? : &ProcessOutput, cwd? : String) -> Int32
 
-pub async fn wait_pid(Int) -> Int
+pub async fn wait_pid(Int32) -> Int32
 
 pub fn write_to_process() -> (&ProcessInput, WriteToProcess) raise
 
 // Errors
 
 // Types and methods
-pub(all) struct CancellationHandler(async (Int) -> Unit)
-#deprecated
-pub fn CancellationHandler::inner(Self) -> async (Int) -> Unit
+pub(all) struct CancellationHandler(async (Int32) -> Unit)
 
 type ReadFromProcess
 pub fn ReadFromProcess::close(Self) -> Unit
+pub async fn ReadFromProcess::drop(Self, Int32) -> Int32
+pub async fn ReadFromProcess::read(Self, FixedArray[Byte], offset? : Int32, max_len? : Int32) -> Int32
+pub async fn ReadFromProcess::read_all(Self) -> &@io.Data
+pub async fn ReadFromProcess::read_exactly(Self, Int32) -> Bytes
+pub async fn ReadFromProcess::read_some(Self, max_len? : Int32) -> Bytes?
+pub async fn ReadFromProcess::read_until(Self, StringView) -> String?
 pub impl @io.Reader for ReadFromProcess
 
 type WriteToProcess
 pub fn WriteToProcess::close(Self) -> Unit
+pub async fn WriteToProcess::write(Self, &@io.Data) -> Unit
+pub async fn WriteToProcess::write_once(Self, Bytes, offset~ : Int32, len~ : Int32) -> Int32
+pub async fn WriteToProcess::write_reader(Self, &@io.Reader) -> Unit
+pub async fn WriteToProcess::write_string(Self, StringView, encoding~ : @io.Encoding) -> Unit
 pub impl @io.Writer for WriteToProcess
 
 // Type aliases
@@ -59,4 +67,3 @@ pub impl ProcessInput for @stdio.Input
 trait ProcessOutput
 pub impl ProcessOutput for @pipe.PipeWrite
 pub impl ProcessOutput for @stdio.Output
-

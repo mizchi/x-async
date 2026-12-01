@@ -25,13 +25,14 @@ let _ignore_unused_import : Unit = {
 }
 
 // Event loop state: maps pollable resource IDs to coroutines
+
 ///|
-let event_loop : Map[Int, @coroutine.Coroutine] = {}
+let event_loop : Map[Int32, @coroutine.Coroutine] = Map([])
 
 ///|
 /// Reschedule ready coroutines
 pub fn reschedule() -> Unit {
-  guard not(@coroutine.no_more_work())
+  guard! !@coroutine.no_more_work()
   @coroutine.reschedule()
 
   // Continue scheduling while there are ready tasks
@@ -47,15 +48,15 @@ pub async fn suspend_for_pollable(pollable : @poll.Pollable) -> Unit {
   let coro = @coroutine.current_coroutine()
   event_loop.set(pollable.0, coro)
   defer event_loop.remove(pollable.0)
-  @coroutine.suspend() catch {
-    err => raise err
-  }
+  @coroutine.suspend()
 }
 
 ///|
 /// Sleep for the given duration in milliseconds using WASI monotonic clock
-pub async fn sleep(duration : Int) -> Unit {
+pub async fn sleep(duration : Int32) -> Unit {
   let duration_ns = duration.to_int64() * 1000000L
-  let pollable = @monotonicClock.subscribe_duration(duration_ns.reinterpret_as_uint64())
+  let pollable = @monotonicClock.subscribe_duration(
+    duration_ns.reinterpret_as_uint64(),
+  )
   suspend_for_pollable(pollable)
 }

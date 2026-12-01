@@ -15,10 +15,10 @@
 
 ///|
 async test "set_env" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = @process.read_from_process()
     defer r.close()
-    root.spawn_bg(fn() {
+    root.spawn_bg(() => {
       let env_var = if is_windows { "$env:MAGIC_VAR" } else { "$MAGIC_VAR" }
       @process.run(shell, ["-c", "\{write_stdout} \{env_var}"], stdout=w, extra_env={
         "MAGIC_VAR": "MAGIC_VALUE",
@@ -32,10 +32,10 @@ async test "set_env" {
 ///|
 async test "set_env no inherit" {
   let test_prog = dump_env_prog.wait()
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = @process.read_from_process()
     defer r.close()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @process.run(
         test_prog,
         [],

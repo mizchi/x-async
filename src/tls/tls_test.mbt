@@ -33,12 +33,12 @@ async fn test_server(r : &@io.Reader, w : &@io.Writer) -> @tls.Tls {
 
 ///|
 async test "one way" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(root => {
     let (client_read_from_server, server_write_to_client) = @pipe.pipe()
     let (server_read_from_client, client_write_to_server) = @pipe.pipe()
     // server
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer {
         server_read_from_client.close()
         server_write_to_client.close()
@@ -46,14 +46,14 @@ async test "one way" {
       let server = test_server(server_read_from_client, server_write_to_client)
       defer server.close()
       while server.read_some() is Some(data) {
-        let data = @encoding/utf8.decode(data)
+        let data = @utf8.decode(data)
         log.write_string("server received: \{data}\n")
-      } else {
+      } nobreak {
         server.shutdown()
       }
     })
     // client
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer {
         client_read_from_server.close()
         client_write_to_server.close()
@@ -86,12 +86,12 @@ async test "one way" {
 
 ///|
 async test "echo" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(root => {
     let (client_read_from_server, server_write_to_client) = @pipe.pipe()
     let (server_read_from_client, client_write_to_server) = @pipe.pipe()
     // server
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer {
         server_read_from_client.close()
         server_write_to_client.close()
@@ -99,14 +99,14 @@ async test "echo" {
       let server = test_server(server_read_from_client, server_write_to_client)
       defer server.close()
       while server.read_some() is Some(data) {
-        log.write_string("server received: \{@encoding/utf8.decode(data)}\n")
+        log.write_string("server received: \{@utf8.decode(data)}\n")
         server.write(data)
-      } else {
+      } nobreak {
         server.shutdown()
       }
     })
     // client
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer {
         client_read_from_server.close()
         client_write_to_server.close()
@@ -139,11 +139,11 @@ async test "echo" {
 
 ///|
 async test "`connect` accidental close" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     let (client_read_from_server, server_write_to_client) = @pipe.pipe()
     let (server_read_from_client, client_write_to_server) = @pipe.pipe()
     // server
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer {
         server_read_from_client.close()
         server_write_to_client.close()
@@ -152,16 +152,20 @@ async test "`connect` accidental close" {
       @async.sleep(100)
     })
     // client
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer {
         client_read_from_server.close()
         client_write_to_server.close()
       }
-      let client = try? @tls.Tls::client_from_pair(
-        client_read_from_server,
-        client_write_to_server,
-        verify=false,
-      )
+      let client = Ok(
+        @tls.Tls::client_from_pair(
+          client_read_from_server,
+          client_write_to_server,
+          verify=false,
+        ),
+      ) catch {
+        error => Err(error)
+      }
       match client {
         Ok(client) => {
           client.close()
@@ -175,11 +179,11 @@ async test "`connect` accidental close" {
 
 ///|
 async test "`read` already closed" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     let (client_read_from_server, server_write_to_client) = @pipe.pipe()
     let (server_read_from_client, client_write_to_server) = @pipe.pipe()
     // server
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer {
         server_read_from_client.close()
         server_write_to_client.close()
@@ -188,7 +192,7 @@ async test "`read` already closed" {
       server.close()
     })
     // client
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer {
         client_read_from_server.close()
         client_write_to_server.close()
@@ -199,7 +203,12 @@ async test "`read` already closed" {
         verify=false,
       )
       defer client.close()
-      inspect(try? client.read_some(), content="Ok(None)")
+      @debug.debug_inspect(
+        Ok(client.read_some()) catch {
+          error => Err(error)
+        },
+        content="Ok(None)",
+      )
     })
   })
 }

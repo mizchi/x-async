@@ -1,272 +1,299 @@
+// Copyright 2025 International Digital Economy Academy
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 // FFI implementation for wasm (linear memory) target
 
 ///|
-fn wasmImportResourceDropDescriptor(resource : Int) = "wasi:filesystem/types@0.2.9" "[resource-drop]descriptor"
+fn wasmImportResourceDropDescriptor(resource : Int32) = "wasi:filesystem/types@0.2.9" "[resource-drop]descriptor"
 
 ///|
-fn wasmImportResourceDropDirectoryEntryStream(resource : Int) = "wasi:filesystem/types@0.2.9" "[resource-drop]directory-entry-stream"
-
-///|
-#doc(hidden)
-fn wasmImportMethodDescriptorReadViaStream(p0 : Int, p1 : Int64, p2 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.read-via-stream"
+fn wasmImportResourceDropDirectoryEntryStream(resource : Int32) = "wasi:filesystem/types@0.2.9" "[resource-drop]directory-entry-stream"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorWriteViaStream(p0 : Int, p1 : Int64, p2 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.write-via-stream"
+fn wasmImportMethodDescriptorReadViaStream(p0 : Int32, p1 : Int64, p2 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.read-via-stream"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorAppendViaStream(p0 : Int, p1 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.append-via-stream"
+fn wasmImportMethodDescriptorWriteViaStream(p0 : Int32, p1 : Int64, p2 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.write-via-stream"
+
+///|
+#doc(hidden)
+fn wasmImportMethodDescriptorAppendViaStream(p0 : Int32, p1 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.append-via-stream"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorAdvise(
-  p0 : Int,
+  p0 : Int32,
   p1 : Int64,
   p2 : Int64,
-  p3 : Int,
-  p4 : Int,
+  p3 : Int32,
+  p4 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.advise"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorSyncData(p0 : Int, p1 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.sync-data"
+fn wasmImportMethodDescriptorSyncData(p0 : Int32, p1 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.sync-data"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorGetFlags(p0 : Int, p1 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.get-flags"
+fn wasmImportMethodDescriptorGetFlags(p0 : Int32, p1 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.get-flags"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorGetType(p0 : Int, p1 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.get-type"
+fn wasmImportMethodDescriptorGetType(p0 : Int32, p1 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.get-type"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorSetSize(p0 : Int, p1 : Int64, p2 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.set-size"
+fn wasmImportMethodDescriptorSetSize(p0 : Int32, p1 : Int64, p2 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.set-size"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorSetTimes(
-  p0 : Int,
-  p1 : Int,
+  p0 : Int32,
+  p1 : Int32,
   p2 : Int64,
-  p3 : Int,
-  p4 : Int,
+  p3 : Int32,
+  p4 : Int32,
   p5 : Int64,
-  p6 : Int,
-  p7 : Int,
+  p6 : Int32,
+  p7 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.set-times"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorRead(p0 : Int, p1 : Int64, p2 : Int64, p3 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.read"
+fn wasmImportMethodDescriptorRead(
+  p0 : Int32,
+  p1 : Int64,
+  p2 : Int64,
+  p3 : Int32,
+) = "wasi:filesystem/types@0.2.9" "[method]descriptor.read"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorWrite(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
   p3 : Int64,
-  p4 : Int,
+  p4 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.write"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorReadDirectory(p0 : Int, p1 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.read-directory"
+fn wasmImportMethodDescriptorReadDirectory(p0 : Int32, p1 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.read-directory"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorSync(p0 : Int, p1 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.sync"
+fn wasmImportMethodDescriptorSync(p0 : Int32, p1 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.sync"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorCreateDirectoryAt(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
-  p3 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.create-directory-at"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorStat(p0 : Int, p1 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.stat"
+fn wasmImportMethodDescriptorStat(p0 : Int32, p1 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.stat"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorStatAt(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
-  p3 : Int,
-  p4 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
+  p4 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.stat-at"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorSetTimesAt(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
-  p3 : Int,
-  p4 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
+  p4 : Int32,
   p5 : Int64,
-  p6 : Int,
-  p7 : Int,
+  p6 : Int32,
+  p7 : Int32,
   p8 : Int64,
-  p9 : Int,
-  p10 : Int,
+  p9 : Int32,
+  p10 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.set-times-at"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorLinkAt(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
-  p3 : Int,
-  p4 : Int,
-  p5 : Int,
-  p6 : Int,
-  p7 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
+  p4 : Int32,
+  p5 : Int32,
+  p6 : Int32,
+  p7 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.link-at"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorOpenAt(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
-  p3 : Int,
-  p4 : Int,
-  p5 : Int,
-  p6 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
+  p4 : Int32,
+  p5 : Int32,
+  p6 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.open-at"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorReadlinkAt(p0 : Int, p1 : Int, p2 : Int, p3 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.readlink-at"
+fn wasmImportMethodDescriptorReadlinkAt(
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
+) = "wasi:filesystem/types@0.2.9" "[method]descriptor.readlink-at"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorRemoveDirectoryAt(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
-  p3 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.remove-directory-at"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorRenameAt(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
-  p3 : Int,
-  p4 : Int,
-  p5 : Int,
-  p6 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
+  p4 : Int32,
+  p5 : Int32,
+  p6 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.rename-at"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorSymlinkAt(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
-  p3 : Int,
-  p4 : Int,
-  p5 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
+  p4 : Int32,
+  p5 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.symlink-at"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorUnlinkFileAt(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
-  p3 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.unlink-file-at"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorIsSameObject(p0 : Int, p1 : Int) -> Int = "wasi:filesystem/types@0.2.9" "[method]descriptor.is-same-object"
+fn wasmImportMethodDescriptorIsSameObject(p0 : Int32, p1 : Int32) -> Int32 = "wasi:filesystem/types@0.2.9" "[method]descriptor.is-same-object"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDescriptorMetadataHash(p0 : Int, p1 : Int) = "wasi:filesystem/types@0.2.9" "[method]descriptor.metadata-hash"
+fn wasmImportMethodDescriptorMetadataHash(p0 : Int32, p1 : Int32) = "wasi:filesystem/types@0.2.9" "[method]descriptor.metadata-hash"
 
 ///|
 #doc(hidden)
 fn wasmImportMethodDescriptorMetadataHashAt(
-  p0 : Int,
-  p1 : Int,
-  p2 : Int,
-  p3 : Int,
-  p4 : Int,
+  p0 : Int32,
+  p1 : Int32,
+  p2 : Int32,
+  p3 : Int32,
+  p4 : Int32,
 ) = "wasi:filesystem/types@0.2.9" "[method]descriptor.metadata-hash-at"
 
 ///|
 #doc(hidden)
-fn wasmImportMethodDirectoryEntryStreamReadDirectoryEntry(p0 : Int, p1 : Int) = "wasi:filesystem/types@0.2.9" "[method]directory-entry-stream.read-directory-entry"
+fn wasmImportMethodDirectoryEntryStreamReadDirectoryEntry(
+  p0 : Int32,
+  p1 : Int32,
+) = "wasi:filesystem/types@0.2.9" "[method]directory-entry-stream.read-directory-entry"
 
 ///|
 #doc(hidden)
-fn wasmImportFilesystemErrorCode(p0 : Int, p1 : Int) = "wasi:filesystem/types@0.2.9" "filesystem-error-code"
+fn wasmImportFilesystemErrorCode(p0 : Int32, p1 : Int32) = "wasi:filesystem/types@0.2.9" "filesystem-error-code"
 
 // Wasm-target FFI helpers
 
 ///|
-extern "wasm" fn wasm_malloc(size : Int) -> Int =
+extern "wasm" fn wasm_malloc(size : Int32) -> Int32 =
   #|(func (param i32) (result i32) local.get 0 call $moonbit.malloc)
 
 ///|
-extern "wasm" fn wasm_decref(ptr : Int) =
+extern "wasm" fn wasm_decref(ptr : Int32) =
   #|(func (param i32) local.get 0 call $moonbit.decref)
 
 ///|
-extern "wasm" fn wasm_load8_u(offset : Int) -> Int =
+extern "wasm" fn wasm_load8_u(offset : Int32) -> Int32 =
   #|(func (param i32) (result i32) local.get 0 i32.load8_u)
 
 ///|
-extern "wasm" fn wasm_load32(offset : Int) -> Int =
+extern "wasm" fn wasm_load32(offset : Int32) -> Int32 =
   #|(func (param i32) (result i32) local.get 0 i32.load)
 
 ///|
-extern "wasm" fn wasm_load64(offset : Int) -> Int64 =
+extern "wasm" fn wasm_load64(offset : Int32) -> Int64 =
   #|(func (param i32) (result i64) local.get 0 i64.load)
 
 ///|
-extern "wasm" fn wasm_store8(offset : Int, value : Int) =
+extern "wasm" fn wasm_store8(offset : Int32, value : Int32) =
   #|(func (param i32) (param i32) local.get 0 local.get 1 i32.store8)
 
 ///|
-fn mbt_ffi_malloc(size : Int) -> Int {
+fn mbt_ffi_malloc(size : Int32) -> Int32 {
   wasm_malloc(size)
 }
 
 ///|
-fn mbt_ffi_free(ptr : Int) -> Unit {
+fn mbt_ffi_free(ptr : Int32) -> Unit {
   wasm_decref(ptr)
 }
 
 ///|
-fn mbt_ffi_load8_u(offset : Int) -> Int {
+fn mbt_ffi_load8_u(offset : Int32) -> Int32 {
   wasm_load8_u(offset)
 }
 
 ///|
-fn mbt_ffi_load32(offset : Int) -> Int {
+fn mbt_ffi_load32(offset : Int32) -> Int32 {
   wasm_load32(offset)
 }
 
 ///|
-fn mbt_ffi_load64(offset : Int) -> Int64 {
+fn mbt_ffi_load64(offset : Int32) -> Int64 {
   wasm_load64(offset)
 }
 
 ///|
-fn mbt_ffi_ptr2str(ptr : Int, len : Int) -> String {
+fn mbt_ffi_ptr2str(ptr : Int32, len : Int32) -> String {
   let arr : FixedArray[Byte] = FixedArray::make(len, b'\x00')
   for i in 0..<len {
     arr[i] = wasm_load8_u(ptr + i).to_byte()
@@ -275,8 +302,8 @@ fn mbt_ffi_ptr2str(ptr : Int, len : Int) -> String {
 }
 
 ///|
-fn mbt_ffi_str2ptr(str : String) -> Int {
-  let bytes = str.to_bytes()
+fn mbt_ffi_str2ptr(str : String) -> Int32 {
+  let bytes = @utf8.encode(str)
   let len = bytes.length()
   let ptr = wasm_malloc(len)
   for i in 0..<len {
@@ -286,7 +313,7 @@ fn mbt_ffi_str2ptr(str : String) -> Int {
 }
 
 ///|
-fn mbt_ffi_ptr2bytes(ptr : Int, len : Int) -> FixedArray[Byte] {
+fn mbt_ffi_ptr2bytes(ptr : Int32, len : Int32) -> FixedArray[Byte] {
   let arr : FixedArray[Byte] = FixedArray::make(len, b'\x00')
   for i in 0..<len {
     arr[i] = wasm_load8_u(ptr + i).to_byte()
@@ -295,7 +322,7 @@ fn mbt_ffi_ptr2bytes(ptr : Int, len : Int) -> FixedArray[Byte] {
 }
 
 ///|
-fn mbt_ffi_bytes2ptr(bytes : FixedArray[Byte]) -> Int {
+fn mbt_ffi_bytes2ptr(bytes : FixedArray[Byte]) -> Int32 {
   let len = bytes.length()
   let ptr = wasm_malloc(len)
   for i in 0..<len {

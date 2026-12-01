@@ -1,34 +1,48 @@
+// Copyright 2025 International Digital Economy Academy
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 // FFI implementation for wasm (linear memory) target
 
 ///|
 #doc(hidden)
-fn wasmImportInsecureSeed(p0 : Int) = "wasi:random/insecure-seed@0.2.9" "insecure-seed"
+fn wasmImportInsecureSeed(p0 : Int32) = "wasi:random/insecure-seed@0.2.9" "insecure-seed"
 
 // Wasm-target FFI helpers
 
 ///|
-extern "wasm" fn wasm_malloc(size : Int) -> Int =
+extern "wasm" fn wasm_malloc(size : Int32) -> Int32 =
   #|(func (param i32) (result i32) local.get 0 call $moonbit.malloc)
 
 ///|
-extern "wasm" fn wasm_decref(ptr : Int) =
+extern "wasm" fn wasm_decref(ptr : Int32) =
   #|(func (param i32) local.get 0 call $moonbit.decref)
 
 ///|
-extern "wasm" fn wasm_load64(offset : Int) -> Int64 =
+extern "wasm" fn wasm_load64(offset : Int32) -> Int64 =
   #|(func (param i32) (result i64) local.get 0 i64.load)
 
 ///|
-fn mbt_ffi_malloc(size : Int) -> Int {
+fn mbt_ffi_malloc(size : Int32) -> Int32 {
   wasm_malloc(size)
 }
 
 ///|
-fn mbt_ffi_free(ptr : Int) -> Unit {
+fn mbt_ffi_free(ptr : Int32) -> Unit {
   wasm_decref(ptr)
 }
 
 ///|
-fn mbt_ffi_load64(offset : Int) -> Int64 {
+fn mbt_ffi_load64(offset : Int32) -> Int64 {
   wasm_load64(offset)
 }

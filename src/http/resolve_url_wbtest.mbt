@@ -14,48 +14,56 @@
 
 ///|
 test "resolve_url" {
-  inspect(
-    try? resolve_url("http://www.example.org"),
+  @debug.debug_inspect(
+    Ok(resolve_url("http://www.example.org")) catch {
+      error => Err(error)
+    },
     content=(
       #|Ok((Http, 80, "www.example.org", "/"))
     ),
   )
-  inspect(
-    try? resolve_url("http://www.example.org/path/to"),
+  @debug.debug_inspect(
+    Ok(resolve_url("http://www.example.org/path/to")) catch {
+      error => Err(error)
+    },
     content=(
       #|Ok((Http, 80, "www.example.org", "/path/to"))
     ),
   )
-  inspect(
-    try? resolve_url("https://www.example.org/path/to?search=q"),
+  @debug.debug_inspect(
+    Ok(resolve_url("https://www.example.org/path/to?search=q")) catch {
+      error => Err(error)
+    },
     content=(
       #|Ok((Https, 443, "www.example.org", "/path/to?search=q"))
     ),
   )
-  inspect(
-    try? resolve_url("ftp://www.example.org"),
+  @debug.debug_inspect(
+    Ok(resolve_url("ftp://www.example.org")) catch {
+      error => Err(error)
+    },
     content=(
-      #|Err(UnsupportedProtocol("ftp"))
+      #|Err(<moonbitlang/async/http.URIParseError.UnsupportedProtocol: ...>)
     ),
   )
-  inspect(
-    try? resolve_url("http://www.example.org:10042"),
+  @debug.debug_inspect(
+    Ok(resolve_url("http://www.example.org:10042")) catch {
+      error => Err(error)
+    },
     content=(
       #|Ok((Http, 10042, "www.example.org", "/"))
     ),
   )
-  inspect(
-    try? resolve_url("http://www.example.org:10042/path"),
+  @debug.debug_inspect(
+    Ok(resolve_url("http://www.example.org:10042/path")) catch {
+      error => Err(error)
+    },
     content=(
       #|Ok((Http, 10042, "www.example.org", "/path"))
     ),
   )
-  inspect(
-    try? resolve_url("http://www.example.org:0"),
-    content="Err(InvalidFormat)",
-  )
-  inspect(
-    try? resolve_url("http://www.example.org:100042"),
-    content="Err(InvalidFormat)",
-  )
+  for url in ["http://www.example.org:0", "http://www.example.org:100042"] {
+    let result = Ok(resolve_url(url)) catch { error => Err(error) }
+    assert_true(result is Err(URIParseError::InvalidFormat))
+  }
 }

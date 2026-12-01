@@ -17,8 +17,8 @@
 /// The permission of the created directory must be set in `permission`.
 pub async fn mkdir(
   path : StringView,
-  permission~ : Int,
-  recursive? : Bool = false,
+  permission~ : Int32,
+  recursive~ : Bool = false,
 ) -> Unit {
   let context = "@fs.mkdir()"
   @event_loop.mkdir(path, mode=permission, context~) catch {
@@ -48,10 +48,10 @@ pub async fn mkdir(
 /// files and directories in `path` will be removed recursively.
 /// If `recursive` is `false`,
 /// `path` must be an empty directory, otherwise `rmdir` will fail.
-pub async fn rmdir(path : StringView, recursive? : Bool = false) -> Unit {
+pub async fn rmdir(path : StringView, recursive~ : Bool = false) -> Unit {
   let context = "@fs.rmdir()"
   if recursive {
-    let base = path.to_string()
+    let base = path.to_owned()
     for file in readdir(base) {
       let child_path = base + "/" + file
       let kind = @event_loop.file_kind_by_path(
@@ -75,7 +75,7 @@ struct Directory(@event_loop.Directory)
 
 ///|
 pub fn Directory::close(self : Directory) -> Unit {
-  guard self.0.close() == 0
+  guard! self.0.close() == 0
 }
 
 ///|
@@ -104,15 +104,15 @@ async fn Directory::read_next(dir : Directory) -> String? {
 /// All returned directory entries are encoded using UTF8.
 pub async fn Directory::read_all(
   dir : Directory,
-  include_hidden? : Bool = true,
-  include_special? : Bool = false,
+  include_hidden~ : Bool = true,
+  include_special~ : Bool = false,
 ) -> Array[String] {
   let result = []
   while dir.read_next() is Some(entry) {
-    if not(include_special) && entry is ("." | "..") {
+    if !include_special && entry is ("." | "..") {
       continue
     }
-    if not(include_hidden) && entry is ['.', ..] {
+    if !include_hidden && entry is ['.', ..] {
       continue
     }
     result.push(entry)
@@ -130,9 +130,9 @@ pub async fn Directory::read_all(
 ///   the result will be sorted using `Array::sort`.
 pub async fn readdir(
   path : StringView,
-  include_hidden? : Bool = true,
-  include_special? : Bool = false,
-  sort? : Bool = false,
+  include_hidden~ : Bool = true,
+  include_special~ : Bool = false,
+  sort~ : Bool = false,
 ) -> Array[String] {
   let dir : Directory = @event_loop.opendir(path, context="@fs.readdir()")
   defer dir.close()
@@ -166,16 +166,16 @@ pub async fn readdir(
 pub async fn walk(
   path : StringView,
   f : async (String, Array[String]) -> Unit,
-  exclude? : (String) -> Bool = _ => false,
-  max_concurrency? : Int = 1000,
-  allow_failure? : Bool = false,
+  exclude~ : (String) -> Bool = _ => false,
+  max_concurrency~ : Int32 = 1000,
+  allow_failure~ : Bool = false,
 ) -> Unit {
-  guard max_concurrency > 0
+  guard! max_concurrency > 0
   let sem = @async.Semaphore::new(max_concurrency)
   @async.with_task_group(fn(group) {
     fn handle_path(path : String) {
       guard !exclude(path) else {  }
-      group.spawn_bg(allow_failure~, fn() {
+      group.spawn_bg(allow_failure~, async fn() {
         sem.acquire()
         defer sem.release()
         let files = readdir(path)
@@ -193,6 +193,6 @@ pub async fn walk(
       })
     }
 
-    handle_path(path.to_string())
+    handle_path(path.to_owned())
   })
 }

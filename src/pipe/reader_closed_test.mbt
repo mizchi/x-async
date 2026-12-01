@@ -17,5 +17,5 @@ async test "reader closed" {
   let (r, w) = @pipe.pipe()
   r.close()
   @async.sleep(100)
-  assert_true((try? w.write("abcd")) is Err(_))
+  assert_true((Ok(w.write("abcd")) catch { error => Err(error) }) is Err(_))
 }

@@ -51,9 +51,10 @@ pub(all) suberror HttpError {
 }
 
 ///|
-impl Show for HttpError with output(self, logger) {
+impl Show for HttpError with fn output(self, logger) {
   match self {
-    RequestFailed(code) => logger.write_string("HttpError::RequestFailed(\{code})")
+    RequestFailed(code) =>
+      logger.write_string("HttpError::RequestFailed(\{code})")
     InvalidResponse => logger.write_string("HttpError::InvalidResponse")
     StreamError => logger.write_string("HttpError::StreamError")
   }
@@ -73,27 +74,27 @@ fn parse_url(url : String) -> UrlParts {
 
   // Check for https://
   if len >= 8 {
-    let prefix = String::from_array(chars[:8].to_array())
+    let prefix = String::from_array(chars[:8].to_owned())
     if prefix == "https://" {
-      let rest = String::from_array(chars[8:].to_array())
+      let rest = String::from_array(chars[8:].to_owned())
       let (authority, path) = split_authority_path(rest)
-      return { scheme: Https, authority, path }
+      return { scheme: Https, authority, path, }
     }
   }
 
   // Check for http://
   if len >= 7 {
-    let prefix = String::from_array(chars[:7].to_array())
+    let prefix = String::from_array(chars[:7].to_owned())
     if prefix == "http://" {
-      let rest = String::from_array(chars[7:].to_array())
+      let rest = String::from_array(chars[7:].to_owned())
       let (authority, path) = split_authority_path(rest)
-      return { scheme: Http, authority, path }
+      return { scheme: Http, authority, path, }
     }
   }
 
   // Default to https
   let (authority, path) = split_authority_path(url)
-  { scheme: Https, authority, path }
+  { scheme: Https, authority, path, }
 }
 
 ///|
@@ -101,7 +102,10 @@ fn split_authority_path(s : String) -> (String, String) {
   let chars = s.to_array()
   for i = 0; i < chars.length(); i = i + 1 {
     if chars[i] == '/' {
-      return (String::from_array(chars[:i].to_array()), String::from_array(chars[i:].to_array()))
+      return (
+        String::from_array(chars[:i].to_owned()),
+        String::from_array(chars[i:].to_owned()),
+      )
     }
   }
   (s, "/")
@@ -109,17 +113,22 @@ fn split_authority_path(s : String) -> (String, String) {
 
 ///|
 fn extract_headers(fields : @httpTypes.Fields) -> Map[String, String] {
-  let result : Map[String, String] = {}
+  let result : Map[String, String] = Map([])
   for entry in fields.entries() {
     let (name, value) = entry
-    result[name] = String::from_array(value.map(fn(b) { b.to_int().unsafe_to_char() }))
+    result[name] = String::from_array(
+      value.map(fn(b) { b.to_int().unsafe_to_char() }),
+    )
   }
   fields.drop()
   result
 }
 
 ///|
-async fn write_all_to_stream(stream : @streams.OutputStream, data : Bytes) -> Unit {
+async fn write_all_to_stream(
+  stream : @streams.OutputStream,
+  data : Bytes,
+) -> Unit {
   let mut offset = 0
   while offset < data.length() {
     let pollable = stream.subscribe()
@@ -145,11 +154,7 @@ async fn read_body(incoming_body : @httpTypes.IncomingBody) -> Bytes {
     let pollable = stream.subscribe()
     @event_loop.suspend_for_pollable(pollable)
     match stream.read(65536) {
-      Ok(data) => {
-        if data.length() > 0 {
-          chunks.push(Bytes::from_array(data))
-        }
-      }
+      Ok(data) => if data.length() > 0 { chunks.push(Bytes::from_array(data)) }
       Err(@streams.StreamError::Closed) => break
       Err(_) => break
     }
@@ -158,7 +163,9 @@ async fn read_body(incoming_body : @httpTypes.IncomingBody) -> Bytes {
   incoming_body.finish().drop()
 
   // Concatenate chunks
-  let total_len = chunks.iter().fold(init=0, fn(acc, chunk) { acc + chunk.length() })
+  let total_len = chunks
+    .iter()
+    .fold(init=0, fn(acc, chunk) { acc + chunk.length() })
   let arr : FixedArray[Byte] = FixedArray::make(total_len, b'\x00')
   let mut offset = 0
   for chunk in chunks {
@@ -233,7 +240,10 @@ pub async fn request(
   let body_data = read_body(incoming_body)
   incoming_response.drop()
 
-  (Response::{ code: status, reason: "", headers: response_headers }, body_data)
+  (
+    Response::{ code: status, reason: "", headers: response_headers, },
+    body_data,
+  )
 }
 
 ///|

@@ -14,11 +14,11 @@
 
 ///|
 async test "semaphore mutex" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let semaphore = @semaphore.Semaphore::new(1)
     for i in 0..<3 {
-      root.spawn_bg(fn() {
+      root.spawn_bg(async fn() {
         semaphore.acquire()
         log.write_string("task \{i} obtained resource\n")
         @async.sleep(300)
@@ -47,11 +47,11 @@ async test "semaphore mutex" {
 
 ///|
 async test "semaphore multiple value" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let semaphore = @semaphore.Semaphore::new(2)
     for i in 0..<6 {
-      root.spawn_bg(fn() {
+      root.spawn_bg(async fn() {
         semaphore.acquire()
         log.write_string("task \{i} obtained resource\n")
         @async.sleep(300)
@@ -83,16 +83,20 @@ async test "semaphore multiple value" {
 
 ///|
 async test "semaphore cancellation" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let semaphore = @semaphore.Semaphore::new(1)
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       semaphore.acquire()
       @async.sleep(500)
       semaphore.release()
     })
-    inspect(
-      try? @async.with_timeout(250, () => semaphore.acquire()),
-      content="Err(TimeoutError)",
+    @debug.debug_inspect(
+      Ok(@async.with_timeout(250, () => semaphore.acquire())) catch {
+        error => Err(error)
+      },
+      content=(
+        #|Err(<moonbitlang/async.TimeoutError.TimeoutError: ...>)
+      ),
     )
     @async.sleep(500)
     inspect(semaphore.try_acquire(), content="true")
@@ -101,11 +105,11 @@ async test "semaphore cancellation" {
 
 ///|
 async test "semaphore cancellation no_swallow" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let semaphore = @semaphore.Semaphore::new(1)
     semaphore.acquire()
-    let acquire_taskire_task = root.spawn(allow_failure=true, fn() {
+    let acquire_taskire_task = root.spawn(allow_failure=true, async fn() {
       semaphore.acquire()
       log.write_string("acquire() succeed\n")
     })
@@ -126,10 +130,10 @@ async test "semaphore cancellation no_swallow" {
 
 ///|
 async test "semaphore fairness" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(fn(root) {
     let semaphore = @semaphore.Semaphore::new(1)
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       for _ in 0..<3 {
         semaphore.acquire()
         log.write_string("task 1 acquired resource\n")
@@ -137,7 +141,7 @@ async test "semaphore fairness" {
         semaphore.release()
       }
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @async.sleep(100)
       for _ in 0..<3 {
         semaphore.acquire()

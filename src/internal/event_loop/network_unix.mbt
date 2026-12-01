@@ -18,21 +18,21 @@
 extern "C" fn recvfrom_ffi(
   fd : @fd_util.Fd,
   buf : FixedArray[Byte],
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   addr~ : Bytes,
-) -> Int = "moonbitlang_async_recvfrom"
+) -> Int32 = "moonbitlang_async_recvfrom"
 
 ///|
 #cfg(not(platform="windows"))
 pub async fn IoHandle::recvfrom(
   handle : IoHandle,
   buf : FixedArray[Byte],
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   addr~ : Bytes,
   context~ : String,
-) -> Int {
+) -> Int32 {
   @coroutine.check_cancellation()
   handle.prepare_read()
   let ret = recvfrom_ffi(handle.fd, buf, offset~, len~, addr~)
@@ -58,21 +58,21 @@ pub async fn IoHandle::recvfrom(
 extern "C" fn sendto_ffi(
   fd : @fd_util.Fd,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   addr~ : Bytes,
-) -> Int = "moonbitlang_async_sendto"
+) -> Int32 = "moonbitlang_async_sendto"
 
 ///|
 #cfg(not(platform="windows"))
 pub async fn IoHandle::sendto(
   handle : IoHandle,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   addr~ : Bytes,
   context~ : String,
-) -> Int {
+) -> Int32 {
   @coroutine.check_cancellation()
   handle.prepare_write()
   let ret = sendto_ffi(handle.fd, buf, offset~, len~, addr~)
@@ -95,11 +95,11 @@ pub async fn IoHandle::sendto(
 ///|
 #cfg(not(platform="windows"))
 #borrow(addr)
-extern "C" fn connect_ffi(sock : @fd_util.Fd, addr : Bytes) -> Int = "moonbitlang_async_connect"
+extern "C" fn connect_ffi(sock : @fd_util.Fd, addr : Bytes) -> Int32 = "moonbitlang_async_connect"
 
 ///|
 #cfg(not(platform="windows"))
-extern "C" fn get_socket_err(sock : @fd_util.Fd) -> Int = "moonbitlang_async_getsockerr"
+extern "C" fn get_socket_err(sock : @fd_util.Fd) -> Int32 = "moonbitlang_async_getsockerr"
 
 ///|
 #cfg(not(platform="windows"))
@@ -129,7 +129,7 @@ pub async fn IoHandle::connect(
 ///|
 #cfg(not(platform="windows"))
 #borrow(addr_buf)
-extern "C" fn accept_ffi(sock : @fd_util.Fd, addr_buf : Bytes) -> Int = "moonbitlang_async_accept"
+extern "C" fn accept_ffi(sock : @fd_util.Fd, addr_buf : Bytes) -> Int32 = "moonbitlang_async_accept"
 
 ///|
 #cfg(not(platform="windows"))

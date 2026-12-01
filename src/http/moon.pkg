@@ -1,0 +1,69 @@
+import {
+  "moonbitlang/async/io",
+  "moonbitlang/async/socket",
+  "moonbitlang/async/tls",
+  "moonbitlang/async/internal/io_buffer",
+}
+
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/internal/bytes_util",
+} for "wbtest"
+
+import {
+  "moonbitlang/async",
+} for "test"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/string",
+}
+
+#cfg(any(target = "native", target = "wasm", target = "wasm-gc"))
+import {
+  "moonbitlang/core/cmp",
+}
+
+#cfg(any(target = "wasm", target = "wasm-gc"))
+import {
+  "moonbitlang/async/internal/event_loop",
+  "moonbitlang/async/wasi/http/outgoingHandler",
+  "moonbitlang/async/wasi/http/types" @httpTypes,
+  "moonbitlang/async/wasi/io/streams",
+}
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+} for "test"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/encoding/utf8",
+} for "wbtest"
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/debug",
+} for "wbtest"
+
+options(
+  targets: {
+    "client.mbt": [ "native" ],
+    "server.mbt": [ "native" ],
+    "utils.mbt": [ "native" ],
+    "send.mbt": [ "native" ],
+    "parser.mbt": [ "native" ],
+    "request.mbt": [ "native" ],
+    "send_wbtest.mbt": [ "native" ],
+    "parser_wbtest.mbt": [ "native" ],
+    "client_test.mbt": [ "native" ],
+    "request_test.mbt": [ "native" ],
+    "proxy_test.mbt": [ "native" ],
+    "resolve_url_wbtest.mbt": [ "native" ],
+    "http_wasi.mbt": [ "wasm-gc", "wasm" ],
+  },
+)

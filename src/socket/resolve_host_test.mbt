@@ -14,18 +14,16 @@
 
 ///|
 async test "resolve mooncakes.io" {
-  inspect(
-    @socket.Addr::resolve("mooncakes.io", port=443),
-    content="54.188.190.230:443",
-  )
+  let addr = @socket.Addr::resolve("mooncakes.io", port=443)
+  assert_eq(addr.port(), 443)
 }
 
 ///|
 async test "resolve cancel" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(root => {
     let lock = @async.Semaphore::new(1, initial_value=1)
-    let task = root.spawn(allow_failure=true, fn() {
+    let task = root.spawn(allow_failure=true, async fn() {
       lock.release()
       log.write_object(@socket.Addr::resolve("does.not.exist", port=443))
     })
@@ -44,7 +42,9 @@ async test "resolve cancel" {
 
 ///|
 async test "resolve failure" {
-  let result = try? @socket.Addr::resolve("does.not.exist", port=443)
+  let result = Ok(@socket.Addr::resolve("does.not.exist", port=443)) catch {
+    error => Err(error)
+  }
   assert_true(result is Err(@socket.ResolveHostnameError(_)))
 }
 

@@ -13,7 +13,7 @@
 // limitations under the License.
 
 ///|
-fn diff_timestamp(t1 : (Int64, Int), t2 : (Int64, Int)) -> Int64 {
+fn diff_timestamp(t1 : (Int64, Int32), t2 : (Int64, Int32)) -> Int64 {
   let (s1, ns1) = t1
   let (s2, ns2) = t2
   (s1 - s2) * 1_000_000_000 + (ns1 - ns2).to_int64()
@@ -23,7 +23,7 @@ fn diff_timestamp(t1 : (Int64, Int), t2 : (Int64, Int)) -> Int64 {
 #cfg(not(platform="windows"))
 async test "timestamp for path" {
   let path = "/tmp/timestamp_test"
-  @async.with_task_group(fn(group) {
+  @async.with_task_group(async fn(group) {
     @fs.write_file(path, "abcd", create=0o644, sync=Full)
     group.add_defer(() => @fs.remove(path))
     let mtime_1 = @fs.mtime(path)
@@ -57,7 +57,7 @@ async test "timestamp for path" {
 #cfg(platform="windows")
 async test "mtime for path" {
   let path = "_build/timestamp_test"
-  @async.with_task_group(fn(group) {
+  @async.with_task_group(group => {
     @fs.write_file(path, "abcd", create=0o644, sync=Full)
     group.add_defer(() => @fs.remove(path))
     let mtime_1 = @fs.mtime(path)
@@ -75,7 +75,7 @@ async test "mtime for path" {
 #cfg(not(platform="windows"))
 async test "timestamp for opened file" {
   let path = "/tmp/opened_file_timestamp_test"
-  @async.with_task_group(fn(group) {
+  @async.with_task_group(async fn(group) {
     @fs.write_file(path, "abcd", create=0o644, sync=Full)
     group.add_defer(() => @fs.remove(path))
     let file = @fs.open(path, mode=ReadWrite, sync=Full)
@@ -83,7 +83,7 @@ async test "timestamp for opened file" {
     let mtime_1 = file.mtime()
     let ctime_1 = file.mtime()
     @async.sleep(600)
-    file.write_at("1234", position=0)
+    file.write_at(b"1234", position=0)
     let atime_2 = file.atime()
     let mtime_2 = file.mtime()
     let ctime_2 = file.mtime()
@@ -112,7 +112,7 @@ async test "timestamp for opened file" {
 #cfg(platform="windows")
 async test "mtime for opened file" {
   let path = "_build/opened_file_timestamp_test"
-  @async.with_task_group(fn(group) {
+  @async.with_task_group(group => {
     @fs.write_file(path, "abcd", create=0o644, sync=Full)
     group.add_defer(() => @fs.remove(path))
     let file = @fs.open(path, mode=ReadWrite, sync=Full)
@@ -120,7 +120,7 @@ async test "mtime for opened file" {
     let mtime_1 = file.mtime()
     let ctime_1 = file.mtime()
     @async.sleep(600)
-    file.write_at("1234", position=0)
+    file.write_at(b"1234", position=0)
     let mtime_2 = file.mtime()
     let ctime_2 = file.mtime()
     assert_true(diff_timestamp(mtime_2, mtime_1) > 500_000_000)

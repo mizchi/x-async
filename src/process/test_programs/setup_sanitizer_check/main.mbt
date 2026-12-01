@@ -13,16 +13,6 @@
 // limitations under the License.
 
 ///|
-fn Json::get_or_add(
-  input : Json,
-  key : String,
-  update : () -> Json,
-) -> Json raise {
-  guard input is Object(map) else { fail("invalid moon.pkg.json") }
-  map.get_or_init(key, update)
-}
-
-///|
 #cfg(platform="windows")
 let sanitizer_flags = "/Z7 /fsanitize=address"
 
@@ -31,27 +21,50 @@ let sanitizer_flags = "/Z7 /fsanitize=address"
 let sanitizer_flags = "-fsanitize=address -g -fno-omit-frame-pointer"
 
 ///|
+fn add_sanitizer_options(content : String) -> String {
+  let options_header = "options("
+  let sanitizer_options =
+    $|  // AddressSanitizer flags for the CI test build.
+    $|  link: {
+    $|    "native": {
+    $|      "cc-flags": "\{sanitizer_flags}",
+    $|      "stub-cc-flags": "\{sanitizer_flags}",
+    $|    },
+    $|  },
+    $|
+  if content.contains("// AddressSanitizer flags for the CI test build.") {
+    return content
+  }
+  if content.find(options_header) is Some(index) {
+    let after_header = index + options_header.length()
+    content[:after_header].to_owned() +
+    "\n" +
+    sanitizer_options +
+    content[after_header:].to_owned()
+  } else {
+    content + "\n" + options_header + "\n" + sanitizer_options + ")\n"
+  }
+}
+
+///|
 async fn main {
   fn exclude(path : String) {
-    match path {
-      "./target" | "./_build" | "./examples/target" | "./examples/_build" => true
-      "./src/process/test_programs/dump_env" =>
-        // This program may be run in an (almost) empty environment,
-        // ASAN will not work with some linking related variables missing
-        true
-      _ => false
-    }
+    path.has_suffix("/_build") ||
+    path.has_suffix("/target") ||
+    // This program tests running with a nearly empty environment.
+    path == "src/process/test_programs/dump_env"
   }
 
-  @fs.walk(".", exclude~, (path, files) => for file in files {
-    guard file is "moon.pkg.json" else {  }
-    let full_path = "\{path}/\{file}"
-    let content = @json.parse(@fs.read_file(full_path).text())
-    let link = content.get_or_add("link", () => {})
-    let native = link.get_or_add("native", () => {})
-    guard native is Object(native) else { fail("invalid moon.pkg.json") }
-    native["cc-flags"] = Json::string(sanitizer_flags)
-    native["stub-cc-flags"] = Json::string(sanitizer_flags)
-    @fs.write_file(full_path, content.stringify())
-  })
+  for directory in ["src", "examples"] {
+    @fs.walk(directory, exclude~, (path, files) => {
+      if files.contains("moon.pkg") {
+        let full_path = "\{path}/moon.pkg"
+        let original = @fs.read_file(full_path).text()
+        let updated = add_sanitizer_options(original)
+        if updated != original {
+          @fs.write_file(full_path, updated)
+        }
+      }
+    })
+  }
 }

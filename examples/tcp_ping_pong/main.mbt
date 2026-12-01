@@ -13,14 +13,17 @@
 // limitations under the License.
 
 ///|
-suberror ServerTerminate derive(Show)
+#warnings("-deprecated_syntax")
+#derive(Show)
+suberror ServerTerminate
 
 ///|
 pub(all) struct Printer((String) -> Unit)
 
 ///|
+#warnings("-fragile_catch_all")
 async fn server_main(server : @socket.TcpServer, println : Printer) -> Unit {
-  server.run_forever(allow_failure=false, fn(conn, _) {
+  server.run_forever(allow_failure=false, async fn(conn, _) {
     println("received new connection")
     while conn.read_some() is Some(msg) {
       @async.sleep(10)
@@ -33,7 +36,7 @@ async fn server_main(server : @socket.TcpServer, println : Printer) -> Unit {
         @async.sleep(20)
         raise ServerTerminate
       }
-    } else {
+    } nobreak {
       println("server: connection closed by peer")
     }
   }) catch {
@@ -48,7 +51,7 @@ async fn server_main(server : @socket.TcpServer, println : Printer) -> Unit {
 async fn client(
   addr : @socket.Addr,
   println : Printer,
-  id : Int,
+  id : Int32,
   msg : String,
 ) -> Unit {
   let conn = @socket.Tcp::connect(addr)
@@ -71,12 +74,12 @@ async fn client(
 
 ///|
 pub async fn main_prog(println : Printer) -> Unit {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     let server = @socket.TcpServer::new(@socket.Addr::parse("127.0.0.1:0"))
     let addr = server.addr()
     root.spawn_bg(() => server_main(server, println))
-    root.spawn_bg(fn() {
-      @async.with_task_group(fn(ctx) {
+    root.spawn_bg(async fn() {
+      @async.with_task_group(async fn(ctx) {
         for i in 0..<6 {
           let msg = if i % 3 == 1 { "pong" } else { "ping" }
           ctx.spawn_bg(() => client(addr, println, i, msg))

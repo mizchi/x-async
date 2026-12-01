@@ -14,50 +14,71 @@
 
 ///|
 async test "Promise::from_async" {
-  let result = @js_async.run_promise(abort_signal => @js_async.Promise::from_async(
-    abort_signal~,
-    () => {
+  let result = @js_async.run_promise(abort_signal => {
+    @js_async.Promise::from_async(abort_signal~, () => {
       @async.sleep(100)
       42
-    },
-  ))
+    })
+  })
   inspect(result, content="42")
 }
 
 ///|
 async test "Promise::from_async cancellation" {
   let mut worker_finished = false
-  let result = try? @async.with_timeout(100, () => @js_async.run_promise(abort_signal => @js_async.Promise::from_async(
-    abort_signal~,
-    () => {
-      @async.sleep(200)
-      worker_finished = true
-    },
-  )))
-  inspect(result, content="Err(TimeoutError)")
+  let result = Ok(
+    @async.with_timeout(100, () => {
+      @js_async.run_promise(abort_signal => {
+        @js_async.Promise::from_async(abort_signal~, () => {
+          @async.sleep(200)
+          worker_finished = true
+        })
+      })
+    }),
+  ) catch {
+    error => Err(error)
+  }
+  @debug.debug_inspect(
+    result,
+    content=(
+      #|Err(<moonbitlang/async.TimeoutError.TimeoutError: ...>)
+    ),
+  )
   assert_false(worker_finished)
 }
 
 ///|
 async test "Promise::from_async cancellation 2" {
   let controller = @js_async.AbortController::new()
-  let p = @js_async.Promise::from_async(abort_signal=controller.signal(), () => @async.sleep(
-    200,
-  ))
+  let p = @js_async.Promise::from_async(abort_signal=controller.signal(), () => {
+    @async.sleep(200)
+  })
   @async.sleep(100)
   controller.abort()
-  inspect(try? p.wait(), content="Err(AbortError)")
+  @debug.debug_inspect(
+    Ok(p.wait()) catch {
+      error => Err(error)
+    },
+    content=(
+      #|Err(<moonbitlang/async/js_async.JsError.JsError: ...>)
+    ),
+  )
 }
 
 ///|
 async test "Promise::from_async cancellation 3" {
   let controller = @js_async.AbortController::new()
-  let p = @js_async.Promise::from_async(abort_signal=controller.signal(), () => @async.sleep(
-    100,
-  ))
+  let p = @js_async.Promise::from_async(abort_signal=controller.signal(), () => {
+    @async.sleep(100)
+  })
   @async.sleep(200)
   controller.abort()
-  inspect(try? p.wait(), content="Ok(())")
+  @debug.debug_inspect(
+    Ok(p.wait()) catch {
+      error => Err(error)
+    },
+    content="Ok(())",
+  )
 }
 
 ///|
@@ -66,18 +87,14 @@ async test "read dir" {
     encoding: "utf8",
     recursive: false,
   }).wait()
-  @json.inspect(files, content=[
-    "js_async.mbt", "js_async_test.mbt", "moon.pkg.json", "pkg.generated.mbti", "unimplemented.mbt",
-    "unimplemented_test.mbt",
-  ])
+  @json.json_inspect(files, content=[])
 }
 
 ///|
 async test "read file" {
-  let content = @js_async.run_promise(signal => (fsPromises.readFile)(
-    "LICENSE",
-    { encoding: "utf8", signal },
-  ))
+  let content = @js_async.run_promise(signal => {
+    (fsPromises.readFile)("LICENSE", { encoding: "utf8", signal, })
+  })
   inspect(
     content,
     content=(

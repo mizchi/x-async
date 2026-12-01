@@ -14,16 +14,14 @@
 
 ///|
 let cat : @async.Lazy[String] = @async.lazy_init(() => {
-  // Note: the `cat` example program lies in another MoonBit module.
-  // Currently, dependencies of a module is built locally in that module,
-  // so there will be no build lock conflict between this test and the `cat` program.
-  let exit_code = @process.run("moon", [
-    "build", "-C", "src/process/test_programs", "--debug", "src/process/test_programs/cat",
+  // Use a separate target directory while the parent Moon test run holds the workspace build lock.
+  let (exit_code, output) = @process.collect_output_merged("moon", [
+    "build", "--target-dir", "_build/test-programs", "--debug", "src/process/test_programs/cat",
   ])
   guard exit_code is 0 else {
-    fail("failed to build `cat` program: \{exit_code}")
+    fail("failed to build `cat` program (\{exit_code}): \{output.text()}")
   }
-  "./src/process/test_programs/_build/native/debug/build/cat/cat.exe"
+  "./_build/test-programs/native/debug/build/moonbitlang/test_programs_for_process/cat/cat.exe"
 })
 
 ///|
@@ -33,27 +31,24 @@ async test "redirect_file" {
   let code = @process.run(
     cat,
     [],
-    stdin=@process.redirect_from_file("moon.mod.json"),
+    stdin=@process.redirect_from_file("moon.mod"),
     stdout=@process.redirect_to_file(out_file, create=0o644),
   )
   inspect(code, content="0")
-  assert_eq(
-    @fs.read_file(out_file).text(),
-    @fs.read_file("moon.mod.json").text(),
-  )
+  assert_eq(@fs.read_file(out_file).text(), @fs.read_file("moon.mod").text())
 }
 
 ///|
 async test "redirect pipe" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let cat = cat.wait()
     let (cat_read, we_write) = @process.write_to_process()
     let (we_read, cat_write) = @process.read_from_process()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       let code = @process.run(cat, [], stdin=cat_read, stdout=cat_write)
       inspect(code, content="0")
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer we_write.close()
       we_write.write(b"abcd\n")
       @async.sleep(50)
@@ -89,10 +84,10 @@ async test "stdio cancel" {
     defer we_write.close()
     defer we_read.close()
     we_write.write("abcd")
-    inspect(
+    @debug.debug_inspect(
       we_read.read_some(),
       content=(
-        #|Some(b"abcd")
+        #|Some(<Bytes: [0x61, 0x62, 0x63, 0x64]>)
       ),
     )
     @async.sleep(750)

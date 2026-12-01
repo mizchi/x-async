@@ -13,15 +13,15 @@
 // limitations under the License.
 
 ///|
-extern "C" fn terminate_process(pid : Int) = "moonbitlang_async_terminate_process"
+extern "C" fn terminate_process(pid : Int32) = "moonbitlang_async_terminate_process"
 
 ///|
-extern "C" fn kill_process(pid : Int) = "moonbitlang_async_kill_process"
+extern "C" fn kill_process(pid : Int32) = "moonbitlang_async_kill_process"
 
 ///|
 /// A handler function used to stop spawned process on cancellation.
 /// The function receive the PID of the process as input.
-pub(all) struct CancellationHandler(async (Int) -> Unit)
+pub(all) struct CancellationHandler(async (Int32) -> Unit)
 
 ///|
 /// A process cancellation handler that first try to gracefully stop the process,
@@ -30,7 +30,7 @@ pub(all) struct CancellationHandler(async (Int) -> Unit)
 ///
 /// Graceful process termination is implemented via `SIGTERM` on POSIX-like systems,
 /// and `CTRL_BREAK_EVENT` on Windows.
-pub fn graceful_cancel(timeout~ : Int) -> CancellationHandler {
+pub fn graceful_cancel(timeout~ : Int32) -> CancellationHandler {
   pid => {
     terminate_process(pid)
     @async.sleep(timeout)

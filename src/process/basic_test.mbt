@@ -18,7 +18,7 @@ async test "basic_ls" {
   @async.with_task_group(root => {
     let (r, w) = @process.read_from_process()
     defer r.close()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @process.run(shell, ["-c", "\{ls} src/process"], stdout=w, extra_env={
         "LC_ALL": "C",
       })
@@ -31,14 +31,10 @@ async test "basic_ls" {
       .replace_all(old="\r\n", new="\n")
       .split("\n")
       .to_array()
-      |> then(x => {
-        x.sort()
-        x
-      })
-    // files.sort()
-    @json.inspect(files, content=[
-      "stub.c", "unix.mbt", "README.md", "windows.c", "process.mbt", "windows.mbt",
-      "cwd_test.mbt", "env_test.mbt", "redirect.mbt", "README.mbt.md", "moon.pkg.json",
+    files.sort()
+    @json.json_inspect(files, content=[
+      "stub.c", "moon.pkg", "unix.mbt", "README.md", "windows.c", "process.mbt",
+      "windows.mbt", "cwd_test.mbt", "env_test.mbt", "redirect.mbt", "README.mbt.md",
       "test_programs", "wait_test.mbt", "basic_test.mbt", "cancel_test.mbt", "helper_test.mbt",
       "cancellation.mbt", "redirect_test.mbt", "unimplemented.mbt", "pkg.generated.mbti",
       "commands_for_test.mbt", "unimplemented_test.mbt", "windows_escape_wbtest.mbt",
@@ -49,19 +45,19 @@ async test "basic_ls" {
 ///|
 async test "basic_cat" {
   let cat = cat.wait()
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     let (cat_read, we_write) = @process.write_to_process()
     let (we_read, cat_write) = @process.read_from_process()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @process.run(cat, [], stdin=cat_read, stdout=cat_write) |> ignore
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer we_write.close()
       we_write.write(b"abcd")
       @async.sleep(50)
       we_write.write(b"efgh")
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer we_read.close()
       inspect(we_read.read_all().text(), content="abcdefgh")
     })

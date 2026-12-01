@@ -13,6 +13,8 @@
 // limitations under the License.
 
 ///|
+#warnings("-deprecated_syntax")
+#derive(Eq, Show, Debug)
 pub(all) enum FileKind {
   Unknown = 0
   Regular = 1
@@ -22,7 +24,7 @@ pub(all) enum FileKind {
   Pipe = 5
   BlockDevice = 6
   CharDevice = 7
-} derive(Eq, Show)
+}
 
 ///|
 // currently we cannot re-export constructors,

@@ -18,17 +18,17 @@ pub type AddrInfo
 
 ///|
 #cfg(not(platform="windows"))
-extern "C" fn gai_strerror(code : Int) -> @c_buffer.Buffer = "gai_strerror"
+extern "C" fn gai_strerror(code : Int32) -> @c_buffer.Buffer = "gai_strerror"
 
 ///|
 #cfg(not(platform="windows"))
-fn gai_error_to_string(code : Int) -> String {
+fn gai_error_to_string(code : Int32) -> String {
   @os_string.decode(gai_strerror(code))
 }
 
 ///|
 #cfg(platform="windows")
-fn gai_error_to_string(code : Int) -> String {
+fn gai_error_to_string(code : Int32) -> String {
   @os_error.errno_to_string(code)
 }
 

@@ -16,7 +16,7 @@
 suberror ServerTerminate
 
 ///|
-async fn server_main(server : @socket.TcpServer) -> Int {
+async fn server_main(server : @socket.TcpServer) -> Int32 {
   let mut num_connection = 0
   server.run_forever(allow_failure=false, (conn, _) => {
     num_connection += 1
@@ -43,11 +43,11 @@ async fn client(msg : Bytes, addr : @socket.Addr) -> Unit {
 ///|
 async test "connection burst" {
   let mut result = 0
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     let server = @socket.TcpServer::new(@socket.Addr::parse("127.0.0.1:0"))
     let addr = server.addr()
     root.spawn_bg(() => result = server_main(server))
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @async.with_task_group(fn(ctx) {
         for _ in 0..<6 {
           ctx.spawn_bg(() => client(b"ping", addr))
@@ -62,14 +62,14 @@ async test "connection burst" {
 ///|
 async test "connection burst with ipv6" {
   let mut result = 0
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     let server = @socket.TcpServer::new(
       @socket.Addr::parse("[::1]:0"),
       dual_stack=false,
     )
     let addr = server.addr()
     root.spawn_bg(() => result = server_main(server))
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @async.with_task_group(fn(ctx) {
         for _ in 0..<6 {
           ctx.spawn_bg(() => client(b"ping", addr))

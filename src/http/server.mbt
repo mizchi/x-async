@@ -32,7 +32,7 @@ struct ServerConnection {
 /// - Content-Length, Transfer-Encoding
 pub fn ServerConnection::new(
   conn : @socket.Tcp,
-  headers? : Map[String, String] = {},
+  headers~ : Map[String, String] = {},
 ) -> ServerConnection {
   {
     reader: Reader::new(conn),
@@ -60,7 +60,7 @@ pub fn ServerConnection::client_addr(self : ServerConnection) -> @socket.Addr {
 }
 
 ///|
-pub impl @io.Reader for ServerConnection with _direct_read(
+pub impl @io.Reader for ServerConnection with fn _direct_read(
   self,
   buf,
   offset~,
@@ -70,7 +70,7 @@ pub impl @io.Reader for ServerConnection with _direct_read(
 }
 
 ///|
-pub impl @io.Reader for ServerConnection with _get_internal_buffer(self) {
+pub impl @io.Reader for ServerConnection with fn _get_internal_buffer(self) {
   self.reader._get_internal_buffer()
 }
 
@@ -102,19 +102,19 @@ pub async fn ServerConnection::skip_request_body(
 ///
 /// Writing to `@http.ServerConnection` MAY be buffered,
 /// call `flush` manually to ensure data is delivered to the remote peer.
-pub impl @io.Writer for ServerConnection with write_once(
+pub impl @io.Writer for ServerConnection with fn write_once(
   self,
   buf,
   offset~,
   len~,
 ) {
-  guard not(self.sender.mode is SendingHeader)
+  guard! !(self.sender.mode is SendingHeader)
   self.sender.write_once(buf, offset~, len~)
 }
 
 ///|
-pub impl @io.Writer for ServerConnection with write_reader(self, reader) {
-  guard not(self.sender.mode is SendingHeader)
+pub impl @io.Writer for ServerConnection with fn write_reader(self, reader) {
+  guard! !(self.sender.mode is SendingHeader)
   self.sender.write_reader(reader)
 }
 
@@ -138,9 +138,9 @@ pub async fn ServerConnection::end_response(self : ServerConnection) -> Unit {
 /// `end_response` must be called before sending the next response.
 pub async fn ServerConnection::send_response(
   self : ServerConnection,
-  code : Int,
+  code : Int32,
   reason : String,
-  extra_headers? : Map[String, String] = {},
+  extra_headers~ : Map[String, String] = {},
 ) -> Unit {
   self.sender.send_response(code, reason, extra_headers~)
 }
@@ -173,12 +173,12 @@ pub async fn run_server(
   dual_stack? : Bool,
   reuse_addr? : Bool,
   allow_failure? : Bool,
-  max_connections? : Int,
+  max_connections? : Int32,
 ) -> Unit {
   @socket.TcpServer::new(addr, dual_stack?, reuse_addr?).run_forever(
     allow_failure?,
     max_connections?,
-    fn(conn, addr) {
+    async fn(conn, addr) {
       let conn = ServerConnection::new(conn, headers?)
       f(conn, addr)
     },
@@ -204,9 +204,9 @@ pub fn Server::new(
   addr : @socket.Addr,
   dual_stack? : Bool,
   reuse_addr? : Bool,
-  headers? : Map[String, String] = {},
+  headers~ : Map[String, String] = {},
 ) -> Server raise {
-  { server: @socket.TcpServer::new(addr, dual_stack?, reuse_addr?), headers }
+  { server: @socket.TcpServer::new(addr, dual_stack?, reuse_addr?), headers, }
 }
 
 ///|
@@ -263,12 +263,12 @@ pub async fn Server::run_forever(
   self : Server,
   f : async (Request, &@io.Reader, ServerConnection) -> Unit,
   allow_failure? : Bool,
-  max_connections? : Int,
+  max_connections? : Int32,
 ) -> Unit {
   self.server.run_forever(allow_failure?, max_connections?, (conn, _) => {
     let conn = ServerConnection::new(conn, headers=self.headers)
     defer conn.close()
-    for {
+    while true {
       let request = conn.read_request()
       f(request, conn, conn)
       if conn.closed {
@@ -294,7 +294,26 @@ pub async fn Server::run_forever(
 /// (i.e. not in the middle of sending a response).
 /// Unread data from the body of the last request will be discarded.
 pub async fn ServerConnection::enter_passthrough_mode(self : Self) -> Unit {
-  guard self.sender.mode is SendingHeader
+  guard! self.sender.mode is SendingHeader
   self.reader.enter_passthrough_mode()
   self.sender.enter_passthrough_mode()
+}
+
+///|
+pub extend ServerConnection with @io.Reader::{
+  read,
+  drop,
+  read_all,
+  read_some,
+  read_until,
+  read_exactly,
+}
+
+///|
+#warnings("-deprecated")
+pub extend ServerConnection with @io.Writer::{
+  write,
+  write_once,
+  write_reader,
+  write_string,
 }

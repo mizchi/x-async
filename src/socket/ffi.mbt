@@ -62,47 +62,47 @@ fn make_udp_socket(family : AddrFamily, context~ : String) -> @fd_util.Fd raise 
 
 ///|
 #borrow(addr)
-extern "C" fn bind_ffi(sock : @fd_util.Fd, addr : Addr) -> Int = "moonbitlang_async_bind"
+extern "C" fn bind_ffi(sock : @fd_util.Fd, addr : Addr) -> Int32 = "moonbitlang_async_bind"
 
 ///|
-extern "C" fn set_ipv6_only(sock : @fd_util.Fd, dual_stack : Bool) -> Int = "moonbitlang_async_set_ipv6_only"
+extern "C" fn set_ipv6_only(sock : @fd_util.Fd, dual_stack : Bool) -> Int32 = "moonbitlang_async_set_ipv6_only"
 
 ///|
-extern "C" fn listen_ffi(sock : @fd_util.Fd) -> Int = "moonbitlang_async_listen"
+extern "C" fn listen_ffi(sock : @fd_util.Fd) -> Int32 = "moonbitlang_async_listen"
 
 ///|
 #borrow(addr)
-extern "C" fn connect_ffi(sock : @fd_util.Fd, addr : Addr) -> Int = "moonbitlang_async_udp_client_connect"
+extern "C" fn connect_ffi(sock : @fd_util.Fd, addr : Addr) -> Int32 = "moonbitlang_async_udp_client_connect"
 
 ///|
-extern "C" fn disable_nagle(sock : @fd_util.Fd) -> Int = "moonbitlang_async_disable_nagle"
+extern "C" fn disable_nagle(sock : @fd_util.Fd) -> Int32 = "moonbitlang_async_disable_nagle"
 
 ///|
-extern "C" fn allow_reuse_addr(sock : @fd_util.Fd) -> Int = "moonbitlang_async_allow_reuse_addr"
+extern "C" fn allow_reuse_addr(sock : @fd_util.Fd) -> Int32 = "moonbitlang_async_allow_reuse_addr"
 
 ///|
 extern "C" fn enable_keepalive_ffi(
   sock : @fd_util.Fd,
-  keep_idle : Int,
-  keep_count : Int,
-  keep_intv : Int,
-) -> Int = "moonbitlang_async_enable_keepalive"
+  keep_idle : Int32,
+  keep_count : Int32,
+  keep_intv : Int32,
+) -> Int32 = "moonbitlang_async_enable_keepalive"
 
 ///|
 #borrow(addr_out)
-extern "C" fn getsockname_ffi(sock : @fd_util.Fd, addr_out : Addr) -> Int = "moonbitlang_async_getsockname"
+extern "C" fn getsockname_ffi(sock : @fd_util.Fd, addr_out : Addr) -> Int32 = "moonbitlang_async_getsockname"
 
 ///|
 fn getsockname(sock : @fd_util.Fd, family : AddrFamily) -> Addr {
   let addr = Addr::empty(family)
-  guard getsockname_ffi(sock, addr) == 0
+  guard! getsockname_ffi(sock, addr) == 0
   addr
 }
 
 ///|
 #cfg(platform="windows")
 #borrow(addr_out)
-extern "C" fn getpeername_ffi(sock : @fd_util.Fd, addr_out : Addr) -> Int = "moonbitlang_async_getpeername"
+extern "C" fn getpeername_ffi(sock : @fd_util.Fd, addr_out : Addr) -> Int32 = "moonbitlang_async_getpeername"
 
 ///|
 #cfg(platform="windows")

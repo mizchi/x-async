@@ -14,8 +14,8 @@
 
 ///|
 #cfg(platform="windows")
-fn test_arg(arg : String) -> String raise {
-  StringBuilder::new()..write_arg_with_windows_escape(arg).to_string()
+fn test_arg(arg : String) -> String {
+  StringBuilder()..write_arg_with_windows_escape(arg).to_string()
 }
 
 ///|

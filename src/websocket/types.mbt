@@ -58,13 +58,17 @@ priv struct FrameHeader {
 
 ///|
 /// WebSocket message
+#warnings("-deprecated_syntax")
+#derive(Show)
 pub(all) enum MessageKind {
   Binary
   Text
-} derive(Show)
+}
 
 ///|
 /// WebSocket close status codes
+#warnings("-deprecated_syntax")
+#derive(Show, Eq, Debug)
 pub(all) enum CloseCode {
   Normal // 1000
   GoingAway // 1001
@@ -77,7 +81,7 @@ pub(all) enum CloseCode {
   MissingExtension // 1010
   InternalError // 1011
   Other(UInt16)
-} derive(Show, Eq)
+}
 
 ///|
 fn CloseCode::to_uint16(self : CloseCode) -> UInt16 {
@@ -97,7 +101,7 @@ fn CloseCode::to_uint16(self : CloseCode) -> UInt16 {
 }
 
 ///|
-fn CloseCode::from_uint(code : UInt) -> CloseCode {
+fn CloseCode::from_uint(code : UInt32) -> CloseCode {
   match code {
     1000 => Normal
     1001 => GoingAway
@@ -114,8 +118,10 @@ fn CloseCode::from_uint(code : UInt) -> CloseCode {
 }
 
 ///|
+#warnings("-deprecated_syntax-deprecated")
+#derive(Show)
 pub suberror WebSocketError {
   ConnectionClosed(CloseCode, String?) // Connection was closed
   InvalidHandshake(String) // Handshake failed with specific reason
   ProtocolError(String)
-} derive(Show)
+}

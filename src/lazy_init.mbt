@@ -65,15 +65,15 @@ pub async fn[X] Lazy::wait(self : Lazy[X]) -> X {
     }
   }
   let curr_coro = @coroutine.current_coroutine()
-  self.waiters.add(curr_coro)
-  @coroutine.suspend() catch {
-    err => {
+  self.waiters.insert(curr_coro)
+  {
+    errdefer {
       self.waiters.remove(curr_coro)
       if self.waiters.is_empty() && self.state is Running(coro) {
         coro.cancel()
       }
-      raise err
     }
+    @coroutine.suspend()
   }
   self.waiters.remove(curr_coro)
   match self.state {
@@ -96,5 +96,5 @@ pub async fn[X] Lazy::wait(self : Lazy[X]) -> X {
 /// the result will be cached, and subsequent `.wait()` on the lazy value
 /// always complete immediately.
 pub fn[X] lazy_init(f : async () -> X) -> Lazy[X] {
-  { worker: f, waiters: @set.new(), state: Uninitialized }
+  { worker: f, waiters: Set([]), state: Uninitialized, }
 }

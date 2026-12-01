@@ -39,7 +39,7 @@ async fn print_usage() -> Unit {
 }
 
 ///|
-fn line_prefix(line_no : Int) -> String {
+fn line_prefix(line_no : Int32) -> String {
   let n = if line_no < 10 { "0\{line_no}" } else { "\{line_no}" }
   "L\{n}: "
 }
@@ -60,9 +60,12 @@ async fn process_lines(
     }
     if keep {
       if show_name {
-        output..write(name)..write(":")
+        output.write(name)
+        output.write(":")
       }
-      output..write(line_prefix(line_no))..write(line)..write("\n")
+      output.write(line_prefix(line_no))
+      output.write(line)
+      output.write("\n")
     }
     line_no += 1
   }
@@ -86,26 +89,28 @@ async fn process_input(
 
 ///|
 async fn main {
-  let options : Options = { contains: None }
+  let options : Options = { contains: None, }
   let inputs : Array[String] = []
-  loop @env.args()[1:] {
-    [] => ()
-    ["-h", ..] | ["--help", ..] => {
-      print_usage()
-      return
-    }
-    ["-c", .. rest] | ["--contains", .. rest] => {
-      guard rest is [pattern, .. rest] else {
-        fail("expected PATTERN after --contains")
+  for args = @env.args()[1:] {
+    match args {
+      [] => break
+      ["-h", ..] | ["--help", ..] => {
+        print_usage()
+        return
       }
-      options.contains = Some(pattern)
-      continue rest
-    }
-    [opt, ..] if opt.has_prefix("-") && opt != "-" =>
-      fail("unknown option `\{opt}`")
-    [path, .. rest] => {
-      inputs.push(path)
-      continue rest
+      ["-c", .. rest] | ["--contains", .. rest] => {
+        guard rest is [pattern, .. rest] else {
+          fail("expected PATTERN after --contains")
+        }
+        options.contains = Some(pattern)
+        continue rest
+      }
+      [opt, ..] if opt.has_prefix("-") && opt != "-" =>
+        fail("unknown option `\{opt}`")
+      [path, .. rest] => {
+        inputs.push(path)
+        continue rest
+      }
     }
   }
   if inputs.is_empty() {

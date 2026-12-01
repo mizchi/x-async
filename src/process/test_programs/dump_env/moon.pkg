@@ -1,0 +1,11 @@
+warnings = "-unused_package"
+
+import {
+  "moonbitlang/core/encoding/utf8",
+}
+
+options(
+  "native-stub": [ "stub.c" ],
+)
+
+pkgtype(kind: "executable")

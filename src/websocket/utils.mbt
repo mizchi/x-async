@@ -17,9 +17,9 @@
 fn mask_payload(
   data : FixedArray[Byte],
   mask : BytesView,
-  offset~ : Int,
-  len~ : Int,
-  mask_offset? : Int = 0,
+  offset~ : Int32,
+  len~ : Int32,
+  mask_offset~ : Int32 = 0,
 ) -> Unit {
   for i = 0; i < len; i = i + 1 {
     data[offset + i] = data[offset + i] ^ mask[(mask_offset + i) % 4]
@@ -37,7 +37,7 @@ let base64_chars : ReadOnlyArray[Char] = [
 ///|
 /// Base64 encoding
 fn base64_encode(data : Bytes) -> String {
-  let result = StringBuilder::new()
+  let result = StringBuilder()
   for i = 0; i < data.length(); i = i + 3 {
     let b1 = data[i].to_int()
     let b2 = if i + 1 < data.length() { data[i + 1].to_int() } else { 0 }
@@ -81,7 +81,7 @@ const MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 fn generate_accept_key(client_key : String) -> String raise {
   // WebSocket magic string as defined in RFC 6455
   let combined = client_key + MAGIC
-  let combined_bytes = @encoding/utf8.encode(combined)
+  let combined_bytes = @utf8.encode(combined)
 
   // Use the crypto library for proper SHA-1 hashing
   let hash = @tls.sha1(combined_bytes)
@@ -91,7 +91,7 @@ fn generate_accept_key(client_key : String) -> String raise {
 }
 
 ///|
-fn verify_utf8(data : BytesView, remaining~ : Int) -> Int raise {
+fn verify_utf8(data : BytesView, remaining~ : Int32) -> Int32 raise {
   for i = 0, remaining = remaining; i < data.length(); {
     match (remaining, data.unsafe_get(i)) {
       (0, 0..<0x80) => continue i + 1, 0
@@ -99,16 +99,16 @@ fn verify_utf8(data : BytesView, remaining~ : Int) -> Int raise {
       (0, 0xe0..<0xf0) => continue i + 1, 2
       (0, 0xf0) => continue i + 1, 3
       (0, _) => {
-        ignore(@encoding/utf8.decode(data[i:i + 1]))
+        ignore(@utf8.decode(data[i:i + 1]))
         panic()
       }
       (remaining, 0x80..<0xc0) => continue i + 1, remaining - 1
       (_, byte) => {
-        ignore(@encoding/utf8.decode([0xc0, byte]))
+        ignore(@utf8.decode([0xc0, byte]))
         panic()
       }
     }
-  } else {
+  } nobreak {
     remaining
   }
 }

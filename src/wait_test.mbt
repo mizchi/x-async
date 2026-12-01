@@ -14,22 +14,28 @@
 
 ///|
 async test "wait basic" {
-  let buf = StringBuilder::new()
-  buf.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(fn() {
-        @async.sleep(200)
-        buf.write_string("200ms tick\n")
-        @async.sleep(200)
-        buf.write_string("400ms tick\n")
-      })
-      let task = root.spawn(no_wait=true, fn() {
-        @async.sleep(300)
-        buf.write_string("task finished\n")
-      })
-      task.wait()
-      buf.write_string("main task exit\n")
-    }),
+  let buf = StringBuilder()
+  buf.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          root.spawn_bg(() => {
+            @async.sleep(200)
+            buf.write_string("200ms tick\n")
+            @async.sleep(200)
+            buf.write_string("400ms tick\n")
+          })
+          let task = root.spawn(no_wait=true, async fn() {
+            @async.sleep(300)
+            buf.write_string("task finished\n")
+          })
+          task.wait()
+          buf.write_string("main task exit\n")
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     buf.to_string(),
@@ -44,14 +50,15 @@ async test "wait basic" {
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "wait cancelled" {
-  let buf = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    let task = root.spawn(fn() {
+  let buf = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    let task = root.spawn(async fn() {
       @async.sleep(1000)
       buf.write_string("task finished\n")
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       task.wait() catch {
         err => {
           buf.write_string("`wait` cancelled with \{err}\n")
@@ -75,17 +82,17 @@ async test "wait cancelled" {
 
 ///|
 async test "try_wait" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    let task = root.spawn(no_wait=true, fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    let task = root.spawn(no_wait=true, async fn() {
       @async.sleep(450)
       42
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @async.sleep(300)
-      log.write_string("300ms: \{task.try_wait()}\n")
+      log.write_string("300ms: \{@debug.to_string(task.try_wait())}\n")
       @async.sleep(300)
-      log.write_string("600ms: \{task.try_wait()}\n")
+      log.write_string("600ms: \{@debug.to_string(task.try_wait())}\n")
     })
     log.write_string("task finished with \{task.wait()}\n")
   })

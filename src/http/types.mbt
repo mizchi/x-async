@@ -13,6 +13,8 @@
 // limitations under the License.
 
 ///|
+#warnings("-deprecated_syntax")
+#derive(Show, Eq, Compare, Hash, ToJson)
 pub(all) enum RequestMethod {
   Get
   Head
@@ -23,18 +25,22 @@ pub(all) enum RequestMethod {
   Options
   Trace
   Patch
-} derive(Show, Eq, Compare, Hash, ToJson)
+}
 
 ///|
+#warnings("-deprecated_syntax-deprecated")
+#derive(Show, ToJson)
 pub(all) struct Request {
   meth : RequestMethod
   path : String
   headers : Map[String, String]
-} derive(Show, ToJson)
+}
 
 ///|
+#warnings("-deprecated_syntax-deprecated")
+#derive(Show, ToJson)
 pub(all) struct Response {
-  code : Int
+  code : Int32
   reason : String
   headers : Map[String, String]
-} derive(Show, ToJson)
+}

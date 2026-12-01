@@ -14,25 +14,25 @@
 
 ///|
 async test "read_exactly" {
-  let buf = StringBuilder::new()
+  let buf = StringBuilder()
   fn log(msg) {
     buf..write_string(msg).write_char('\n')
   }
 
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     let (r, w) = @pipe.pipe()
     // reader
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer r.close()
-      let msg1 = r.read_exactly(4) |> @encoding/utf8.decode
+      let msg1 = r.read_exactly(4) |> @utf8.decode
       log("first message: \{msg1}")
-      let msg2 = r.read_exactly(4) |> @encoding/utf8.decode
+      let msg2 = r.read_exactly(4) |> @utf8.decode
       log("second message: \{msg2}")
-      let msg3 = r.read_exactly(4) |> @encoding/utf8.decode
+      let msg3 = r.read_exactly(4) |> @utf8.decode
       log("third message: \{msg3}")
     })
     // writer
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
       log("first message sent")
       w.write("abcdef")
@@ -56,25 +56,25 @@ async test "read_exactly" {
 
 ///|
 async test "read_exactly failure" {
-  let buf = StringBuilder::new()
+  let buf = StringBuilder()
   fn log(msg) {
     buf..write_string(msg).write_char('\n')
   }
 
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(root => {
     let (r, w) = @pipe.pipe()
     // reader
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer r.close()
-      let msg1 = r.read_exactly(4) |> @encoding/utf8.decode
+      let msg1 = r.read_exactly(4) |> @utf8.decode
       log("first message: \{msg1}")
-      let msg2 = r.read_exactly(4) |> @encoding/utf8.decode
+      let msg2 = r.read_exactly(4) |> @utf8.decode
       log("second message: \{msg2}")
-      let msg3 = r.read_exactly(4) |> @encoding/utf8.decode
+      let msg3 = r.read_exactly(4) |> @utf8.decode
       log("third message: \{msg3}")
     })
     // writer
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
       log("first message sent")
       w.write("abcdef")

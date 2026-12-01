@@ -26,7 +26,7 @@ priv struct Sender {
   writer : &@io.Writer
   mut mode : SenderMode
   mut send_buf : FixedArray[Byte]
-  mut send_len : Int
+  mut send_len : Int32
   headers : Bytes
 }
 
@@ -38,9 +38,9 @@ let forbidden_headers : Set[String] = Set::from_array([
 ///|
 fn[W : @io.Writer] Sender::new(
   w : W,
-  headers? : Map[String, String] = {},
+  headers~ : Map[String, String] = {},
 ) -> Sender {
-  let header_text = @buffer.new()
+  let header_text = Buffer()
   for k, v in headers {
     if !forbidden_headers.contains(k.to_lower()) {
       header_text.write_string_utf8("\{k}: \{v}\r\n")
@@ -66,13 +66,13 @@ async fn Sender::flush(self : Sender) -> Unit {
 }
 
 ///|
-const NON_EMPTY_MESSAGE_HEADER_END : Bytes = "Transfer-Encoding: chunked\r\n\r\n"
+const NON_EMPTY_MESSAGE_HEADER_END : Bytes = b"Transfer-Encoding: chunked\r\n\r\n"
 
 ///|
-const EMPTY_MESSAGE_HEADER_END : Bytes = "Content-Length: 0\r\n\r\n"
+const EMPTY_MESSAGE_HEADER_END : Bytes = b"Content-Length: 0\r\n\r\n"
 
 ///|
-impl @io.Writer for Sender with write_once(self, buf, offset~, len~) {
+impl @io.Writer for Sender with fn write_once(self, buf, offset~, len~) {
   match self.mode {
     SendingHeader => {
       if self.send_len >= self.send_buf.length() {
@@ -110,13 +110,13 @@ impl @io.Writer for Sender with write_once(self, buf, offset~, len~) {
       let len_str_len = len_str.length()
       self.send_buf.blit_from_bytes(self.send_len, len_str, 0, len_str_len)
       let curr_len = self.send_len + len_str_len
-      self.send_buf[curr_len] = '\r'
-      self.send_buf[curr_len + 1] = '\n'
+      self.send_buf[curr_len] = b'\r'
+      self.send_buf[curr_len + 1] = b'\n'
       let curr_len = curr_len + 2
       self.send_buf.blit_from_bytes(curr_len, buf, offset, len)
       let curr_len = curr_len + len
-      self.send_buf[curr_len] = '\r'
-      self.send_buf[curr_len + 1] = '\n'
+      self.send_buf[curr_len] = b'\r'
+      self.send_buf[curr_len + 1] = b'\n'
       self.send_len = curr_len + 2
       len
     }
@@ -125,10 +125,10 @@ impl @io.Writer for Sender with write_once(self, buf, offset~, len~) {
 }
 
 ///|
-impl @io.Writer for Sender with write_reader(self, reader) {
+impl @io.Writer for Sender with fn write_reader(self, reader) {
   match self.mode {
     SendingHeader =>
-      for {
+      while true {
         if self.send_len >= self.send_buf.length() {
           self.flush()
         }
@@ -154,16 +154,16 @@ impl @io.Writer for Sender with write_reader(self, reader) {
     }
     SendingBody => {
       self.flush()
-      self.send_buf[3] = '\r'
-      self.send_buf[4] = '\n'
+      self.send_buf[3] = b'\r'
+      self.send_buf[4] = b'\n'
       let max_len = self.send_buf.length() - 7
-      for {
+      while true {
         let len = reader.read(self.send_buf, offset=5, max_len~)
         if len == 0 {
           break
         }
-        self.send_buf[5 + len] = '\r'
-        self.send_buf[6 + len] = '\n'
+        self.send_buf[5 + len] = b'\r'
+        self.send_buf[6 + len] = b'\n'
         let len_str = encode_int(len, base=16)
         let start = 3 - len_str.length()
         self.send_buf.blit_from_bytes(start, len_str, 0, len_str.length())
@@ -201,7 +201,7 @@ async fn Sender::end_body(self : Sender) -> Unit {
         self.flush()
         self.writer.write("0\r\n\r\n")
       } else {
-        self.send_buf.blit_from_bytes(self.send_len, "0\r\n\r\n", 0, 5)
+        self.send_buf.blit_from_bytes(self.send_len, b"0\r\n\r\n", 0, 5)
         self.send_len += 5
         self.flush()
       }
@@ -217,7 +217,10 @@ async fn Sender::send_headers(
   for pair in headers.to_array() {
     let (k, v) = pair
     guard !forbidden_headers.contains(k.to_lower()) else {  }
-    self..write(k)..write(": ")..write(v)..write("\r\n")
+    self.write(k)
+    self.write(": ")
+    self.write(v)
+    self.write("\r\n")
   }
 }
 
@@ -228,7 +231,7 @@ async fn Sender::send_request(
   path : String,
   extra_headers~ : Map[String, String],
 ) -> Unit {
-  guard self.mode is SendingHeader
+  guard! self.mode is SendingHeader
   match meth {
     Get => self.write("GET ")
     Head => self.write("HEAD ")
@@ -240,7 +243,8 @@ async fn Sender::send_request(
     Trace => self.write("TRACE ")
     Patch => self.write("PATCH ")
   }
-  self..write(path)..write(" HTTP/1.1\r\n")
+  self.write(path)
+  self.write(" HTTP/1.1\r\n")
   self.write(self.headers)
   self.send_headers(extra_headers)
   self.mode = WaitingBody
@@ -249,17 +253,16 @@ async fn Sender::send_request(
 ///|
 async fn Sender::send_response(
   self : Sender,
-  code : Int,
+  code : Int32,
   reason : String,
   extra_headers~ : Map[String, String],
 ) -> Unit {
-  guard self.mode is SendingHeader
-  self
-  ..write("HTTP/1.1 ")
-  ..write(encode_int(code, base=10))
-  ..write(" ")
-  ..write(reason)
-  ..write("\r\n")
+  guard! self.mode is SendingHeader
+  self.write("HTTP/1.1 ")
+  self.write(encode_int(code, base=10))
+  self.write(" ")
+  self.write(reason)
+  self.write("\r\n")
   self.write(self.headers)
   self.send_headers(extra_headers)
   self.mode = WaitingBody
@@ -271,3 +274,6 @@ fn Sender::enter_passthrough_mode(self : Sender) -> Unit {
   self.send_len = 0
   self.mode = PassThrough
 }
+
+///|
+extend Sender with @io.Writer::{write, write_once, write_reader}

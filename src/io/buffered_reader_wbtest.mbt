@@ -28,8 +28,8 @@ async fn writer(log : StringBuilder, w : PipeWrite) -> Unit {
 
 ///|
 async test "BufferedReader::read" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = pipe()
     root.spawn_bg(() => writer(log, w))
     defer r.close()
@@ -37,7 +37,7 @@ async test "BufferedReader::read" {
     let buf = FixedArray::make(6, b'0')
     while reader.read(buf) is n && n > 0 {
       let data = buf.unsafe_reinterpret_as_bytes()[0:n]
-      let data = @encoding/utf8.decode(data)
+      let data = @utf8.decode(data)
       log.write_string("received: \{data}\n")
     }
     log.write_string("buffered reader closed\n")
@@ -59,15 +59,15 @@ async test "BufferedReader::read" {
 
 ///|
 async test "BufferedReader::read_exactly" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = pipe()
     root.spawn_bg(() => writer(log, w))
     defer r.close()
     let reader = BufferedReader::new(r)
-    for {
+    while true {
       let data = reader.read_exactly(6)
-      let data = @encoding/utf8.decode(data)
+      let data = @utf8.decode(data)
       log.write_string("received: \{data}\n")
     }
   }) catch {
@@ -88,63 +88,75 @@ async test "BufferedReader::read_exactly" {
 
 ///|
 async test "BufferedReader::op_get" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      let (r, w) = pipe()
-      root.spawn_bg(() => writer(log, w))
-      defer r.close()
-      let reader = BufferedReader::new(r)
-      log.write_string("reader[5]: \{reader[5]}\n")
-      // should be idempotent
-      log.write_string("reader[5]: \{reader[5]}\n")
-      log.write_string("reader.drop(4)\n")
-      reader.drop(4)
-      log.write_string("reader[5]: \{reader[5]}\n")
-      log.write_string("reader.drop(4)\n")
-      reader.drop(4)
-      log.write_string("reader[5]: \{reader[5]}\n")
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          let (r, w) = pipe()
+          root.spawn_bg(() => writer(log, w))
+          defer r.close()
+          let reader = BufferedReader::new(r)
+          log.write_string("reader[5]: \{reader[5]}\n")
+          // should be idempotent
+          log.write_string("reader[5]: \{reader[5]}\n")
+          log.write_string("reader.drop(4)\n")
+          reader.drop(4)
+          log.write_string("reader[5]: \{reader[5]}\n")
+          log.write_string("reader.drop(4)\n")
+          reader.drop(4)
+          log.write_string("reader[5]: \{reader[5]}\n")
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
     content=(
       #|writing 4 bytes of data
       #|writing 4 bytes of data
-      #|reader[5]: b'\x66'
-      #|reader[5]: b'\x66'
+      #|reader[5]: 102
+      #|reader[5]: 102
       #|reader.drop(4)
       #|writing 4 bytes of data
-      #|reader[5]: b'\x6A'
+      #|reader[5]: 106
       #|reader.drop(4)
-      #|Err(ReaderClosed)
+      #|Err(<moonbitlang/async/io.ReaderClosed.ReaderClosed: ...>)
     ),
   )
 }
 
 ///|
 async test "BufferedReader::op_as_view" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      let (r, w) = pipe()
-      root.spawn_bg(() => writer(log, w))
-      defer r.close()
-      let reader = BufferedReader::new(r)
-      let slice = @encoding/utf8.decode(reader[0:6])
-      log.write_string("reader[0:6]: \{slice}\n")
-      // should be idempotent
-      let slice = @encoding/utf8.decode(reader[0:6])
-      log.write_string("reader[0:6]: \{slice}\n")
-      log.write_string("reader.drop(4)\n")
-      reader.drop(4)
-      let slice = @encoding/utf8.decode(reader[0:6])
-      log.write_string("reader[0:6]: \{slice}\n")
-      log.write_string("reader.drop(4)\n")
-      reader.drop(4)
-      let slice = @encoding/utf8.decode(reader[0:6])
-      log.write_string("reader[0:6]: \{slice}\n")
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          let (r, w) = pipe()
+          root.spawn_bg(() => writer(log, w))
+          defer r.close()
+          let reader = BufferedReader::new(r)
+          let slice = @utf8.decode(reader[0:6])
+          log.write_string("reader[0:6]: \{slice}\n")
+          // should be idempotent
+          let slice = @utf8.decode(reader[0:6])
+          log.write_string("reader[0:6]: \{slice}\n")
+          log.write_string("reader.drop(4)\n")
+          reader.drop(4)
+          let slice = @utf8.decode(reader[0:6])
+          log.write_string("reader[0:6]: \{slice}\n")
+          log.write_string("reader.drop(4)\n")
+          reader.drop(4)
+          let slice = @utf8.decode(reader[0:6])
+          log.write_string("reader[0:6]: \{slice}\n")
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
@@ -157,47 +169,53 @@ async test "BufferedReader::op_as_view" {
       #|writing 4 bytes of data
       #|reader[0:6]: efghij
       #|reader.drop(4)
-      #|Err(ReaderClosed)
+      #|Err(<moonbitlang/async/io.ReaderClosed.ReaderClosed: ...>)
     ),
   )
 }
 
 ///|
 async test "BufferedReader::find single byte" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      let (r, w) = pipe()
-      root.spawn_bg(fn() {
-        defer w.close()
-        @async.sleep(20)
-        log.write_string("writing 4 bytes of data\n")
-        w.write(b"abcd")
-        @async.sleep(20)
-        log.write_string("writing 4 bytes of data\n")
-        w.write(b"efgh")
-        @async.sleep(20)
-        log.write_string("writing 4 bytes of data\n")
-        w.write(b"abcd")
-      })
-      defer r.close()
-      let reader = BufferedReader::new(r)
-      let i = reader.find(b"a")
-      log.write_string("index of 'a': \{i}\n")
-      // should be idempotent
-      let i = reader.find(b"a")
-      log.write_string("index of 'a': \{i}\n")
-      log.write_string("reader.drop(4)\n")
-      reader.drop(4)
-      let i = reader.find(b"a")
-      log.write_string("index of 'a': \{i}\n")
-      log.write_string("reader.drop(4)\n")
-      reader.drop(4)
-      let i = reader.find(b"a")
-      log.write_string("index of 'a': \{i}\n")
-      let i = reader.find(b"x")
-      log.write_string("index of 'x': \{i}\n")
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          let (r, w) = pipe()
+          root.spawn_bg(async fn() {
+            defer w.close()
+            @async.sleep(20)
+            log.write_string("writing 4 bytes of data\n")
+            w.write(b"abcd")
+            @async.sleep(20)
+            log.write_string("writing 4 bytes of data\n")
+            w.write(b"efgh")
+            @async.sleep(20)
+            log.write_string("writing 4 bytes of data\n")
+            w.write(b"abcd")
+          })
+          defer r.close()
+          let reader = BufferedReader::new(r)
+          let i = reader.find(b"a")
+          log.write_string("index of 'a': \{i}\n")
+          // should be idempotent
+          let i = reader.find(b"a")
+          log.write_string("index of 'a': \{i}\n")
+          log.write_string("reader.drop(4)\n")
+          reader.drop(4)
+          let i = reader.find(b"a")
+          log.write_string("index of 'a': \{i}\n")
+          log.write_string("reader.drop(4)\n")
+          reader.drop(4)
+          let i = reader.find(b"a")
+          log.write_string("index of 'a': \{i}\n")
+          let i = reader.find(b"x")
+          log.write_string("index of 'x': \{i}\n")
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
@@ -211,46 +229,52 @@ async test "BufferedReader::find single byte" {
       #|index of 'a': 4
       #|reader.drop(4)
       #|index of 'a': 0
-      #|Err(ReaderClosed)
+      #|Err(<moonbitlang/async/io.ReaderClosed.ReaderClosed: ...>)
     ),
   )
 }
 
 ///|
 async test "BufferedReader::find bytes" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      let (r, w) = pipe()
-      root.spawn_bg(fn() {
-        defer w.close()
-        @async.sleep(20)
-        log.write_string("writing 4 bytes of data\n")
-        w.write(b"abcd")
-        @async.sleep(20)
-        log.write_string("writing 4 bytes of data\n")
-        w.write(b"aBcd")
-        @async.sleep(20)
-        log.write_string("writing 4 bytes of data\n")
-        w.write(b"abcd")
-      })
-      defer r.close()
-      let reader = BufferedReader::new(r)
-      let i = reader.find(b"ab")
-      log.write_string("index of \"ab\": \{i}\n")
-      let i = reader.find(b"aB")
-      log.write_string("index of \"aB\": \{i}\n")
-      log.write_string("reader.drop(4)\n")
-      reader.drop(4)
-      let i = reader.find(b"ab")
-      log.write_string("index of \"ab\": \{i}\n")
-      log.write_string("reader.drop(4)\n")
-      reader.drop(4)
-      let i = reader.find(b"ab")
-      log.write_string("index of \"ab\": \{i}\n")
-      let i = reader.find(b"aB")
-      log.write_string("index of \"aB\": \{i}\n")
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          let (r, w) = pipe()
+          root.spawn_bg(async fn() {
+            defer w.close()
+            @async.sleep(20)
+            log.write_string("writing 4 bytes of data\n")
+            w.write(b"abcd")
+            @async.sleep(20)
+            log.write_string("writing 4 bytes of data\n")
+            w.write(b"aBcd")
+            @async.sleep(20)
+            log.write_string("writing 4 bytes of data\n")
+            w.write(b"abcd")
+          })
+          defer r.close()
+          let reader = BufferedReader::new(r)
+          let i = reader.find(b"ab")
+          log.write_string("index of \"ab\": \{i}\n")
+          let i = reader.find(b"aB")
+          log.write_string("index of \"aB\": \{i}\n")
+          log.write_string("reader.drop(4)\n")
+          reader.drop(4)
+          let i = reader.find(b"ab")
+          log.write_string("index of \"ab\": \{i}\n")
+          log.write_string("reader.drop(4)\n")
+          reader.drop(4)
+          let i = reader.find(b"ab")
+          log.write_string("index of \"ab\": \{i}\n")
+          let i = reader.find(b"aB")
+          log.write_string("index of \"aB\": \{i}\n")
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
@@ -264,16 +288,16 @@ async test "BufferedReader::find bytes" {
       #|index of "ab": 4
       #|reader.drop(4)
       #|index of "ab": 0
-      #|Err(ReaderClosed)
+      #|Err(<moonbitlang/async/io.ReaderClosed.ReaderClosed: ...>)
     ),
   )
 }
 
 ///|
 async test "BufferedReader::find_bytes splitted" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
       w.write(b"abcd")
       @async.sleep(100)
@@ -281,15 +305,15 @@ async test "BufferedReader::find_bytes splitted" {
     })
     defer r.close()
     let reader = BufferedReader::new(r)
-    inspect(reader.find_opt("cdef"), content="Some(2)")
+    @debug.debug_inspect(reader.find_opt(b"cdef"), content="Some(2)")
   })
 }
 
 ///|
 async test "BufferedReader::find_opt" {
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let (r, w) = pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
       @async.sleep(20)
       w.write(b"abcd")
@@ -300,20 +324,20 @@ async test "BufferedReader::find_opt" {
     })
     defer r.close()
     let reader = BufferedReader::new(r)
-    inspect(reader.find_opt(b"ab"), content="Some(0)")
+    @debug.debug_inspect(reader.find_opt(b"ab"), content="Some(0)")
     reader.drop(4)
-    inspect(reader.find_opt(b"ab"), content="Some(4)")
+    @debug.debug_inspect(reader.find_opt(b"ab"), content="Some(4)")
     reader.drop(8)
-    inspect(reader.find_opt(b"ab"), content="None")
+    @debug.debug_inspect(reader.find_opt(b"ab"), content="None")
   })
 }
 
 ///|
 async test "lazy drop" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let (r, w) = pipe()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       defer w.close()
       w.write("abcd")
       @async.sleep(20)

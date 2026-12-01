@@ -14,25 +14,25 @@
 
 ///|
 #cfg(target="native")
-extern "C" fn Job::sleep(time : Int) -> Job = "moonbitlang_async_make_sleep_job"
+extern "C" fn Job::sleep(time : Int32) -> Job = "moonbitlang_async_make_sleep_job"
 
 ///|
 #cfg(target="native")
-async fn perform_sleep_job(t : Int) -> Unit {
+async fn perform_sleep_job(t : Int32) -> Unit {
   perform_job_in_worker(Job::sleep(t), context="") |> ignore
 }
 
 ///|
 #cfg(target="js")
-async fn perform_sleep_job(t : Int) -> Unit {
+async fn perform_sleep_job(t : Int32) -> Unit {
   @async.protect_from_cancel(() => sleep(t), resume_on_cancel=true)
 }
 
 ///|
 async test "worker basic" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    root.spawn_bg(async fn() {
       for _ in 0..<3 {
         @async.sleep(400)
         log.write_string("tick\n")
@@ -55,16 +55,16 @@ async test "worker basic" {
 
 ///|
 async test "worker multiple" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       for _ in 0..<3 {
         @async.sleep(200)
         log.write_string("tick\n")
       }
     })
     for i in 0..<3 {
-      root.spawn_bg(fn() {
+      root.spawn_bg(async fn() {
         perform_sleep_job(100 + i * 200)
         log.write_string("#\{i} done\n")
       })
@@ -85,16 +85,17 @@ async test "worker multiple" {
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "worker cancel1" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    root.spawn_bg(async fn() {
       for _ in 0..<4 {
         @async.sleep(200)
         log.write_string("tick\n")
       }
     })
-    let task = root.spawn(allow_failure=true, fn() {
+    let task = root.spawn(allow_failure=true, async fn() {
       try perform_sleep_job(1000) catch {
         err => {
           log.write_string("sleep cancelled with \{err}\n")
@@ -123,16 +124,17 @@ async test "worker cancel1" {
 }
 
 ///|
+#warnings("-fragile_catch_all")
 async test "worker cancel2" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
-    root.spawn_bg(fn() {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
+    root.spawn_bg(async fn() {
       for _ in 0..<3 {
         @async.sleep(400)
         log.write_string("tick\n")
       }
     })
-    root.spawn_bg(allow_failure=true, fn() {
+    root.spawn_bg(allow_failure=true, async fn() {
       try perform_sleep_job(1000) catch {
         err => {
           log.write_string("sleep cancelled with \{err}\n")

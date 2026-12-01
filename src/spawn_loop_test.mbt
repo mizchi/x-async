@@ -14,20 +14,26 @@
 
 ///|
 async test "spawn_loop basic" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      let mut i = 0
-      root.spawn_loop(fn() {
-        log.write_string("tick \{i}\n")
-        i = i + 1
-        if i < 3 {
-          IterContinue
-        } else {
-          IterEnd
-        }
-      })
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(fn(root) {
+          let mut i = 0
+          root.spawn_loop(fn() {
+            log.write_string("tick \{i}\n")
+            i = i + 1
+            if i < 3 {
+              IterContinue
+            } else {
+              IterEnd
+            }
+          })
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
@@ -42,19 +48,25 @@ async test "spawn_loop basic" {
 
 ///|
 async test "spawn_loop basic-error" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      let mut i = 0
-      root.spawn_loop(fn() {
-        log.write_string("tick \{i}\n")
-        i = i + 1
-        if i >= 3 {
-          raise Err
-        }
-        IterContinue
-      })
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(fn(root) {
+          let mut i = 0
+          root.spawn_loop(() => {
+            log.write_string("tick \{i}\n")
+            i = i + 1
+            if i >= 3 {
+              raise Err
+            }
+            IterContinue
+          })
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),
@@ -62,38 +74,44 @@ async test "spawn_loop basic-error" {
       #|tick 0
       #|tick 1
       #|tick 2
-      #|Err(Err)
+      #|Err(<moonbitlang/async_blackbox_test.Err.Err: ...>)
     ),
   )
 }
 
 ///|
 async test "spawn_loop retry-exponential" {
-  let log = StringBuilder::new()
-  log.write_object(
-    try? @async.with_task_group(fn(root) {
-      root.spawn_bg(fn() {
-        for i in 0..<9 {
-          @async.sleep(200)
-          log.write_string("tick \{i}\n")
-        }
-      })
-      @async.sleep(100)
-      let mut i = 0
-      root.spawn_loop(
-        retry=ExponentialDelay(initial=200, factor=2, maximum=600),
-        fn() {
-          log.write_string("loop \{i}\n")
-          i = i + 1
-          match i {
-            1 | 2 | 3 => raise Err
-            4 => IterContinue
-            5 | 6 => raise Err
-            _ => IterEnd
-          }
-        },
-      )
-    }),
+  let log = StringBuilder()
+  log.write_string(
+    @debug.to_string(
+      Ok(
+        @async.with_task_group(async fn(root) {
+          root.spawn_bg(async fn() {
+            for i in 0..<9 {
+              @async.sleep(200)
+              log.write_string("tick \{i}\n")
+            }
+          })
+          @async.sleep(100)
+          let mut i = 0
+          root.spawn_loop(
+            retry=ExponentialDelay(initial=200, factor=2, maximum=600),
+            () => {
+              log.write_string("loop \{i}\n")
+              i = i + 1
+              match i {
+                1 | 2 | 3 => raise Err
+                4 => IterContinue
+                5 | 6 => raise Err
+                _ => IterEnd
+              }
+            },
+          )
+        }),
+      ) catch {
+        error => Err(error)
+      },
+    ),
   )
   inspect(
     log.to_string(),

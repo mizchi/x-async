@@ -14,13 +14,16 @@
 
 ///|
 async test "main" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   fn println(msg) -> Unit {
-    log..write_string(msg)..write_string("\n")
+    log.write_string(msg)
+    log.write_string("\n")
   }
 
-  let result = try? @tcp_ping_pong.main_prog(println)
-  log.write_string(result.to_string())
+  let result = Ok(@tcp_ping_pong.main_prog(println)) catch {
+    error => Err(error)
+  }
+  log.write_string(@debug.to_string(result))
   inspect(
     log.to_string(),
     content=(

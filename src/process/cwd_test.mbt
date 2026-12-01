@@ -17,15 +17,15 @@
 async test "set cwd" {
   @async.with_task_group(root => {
     // FIXME(upstram): missing codelens here
-    guard @env.current_dir() is Some(prev_cwd)
+    guard! @env.current_dir() is Some(prev_cwd)
     let (r, w) = @process.read_from_process()
     defer r.close()
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       let _ = @process.run(shell, ["-c", ls], stdout=w, cwd="src/process", extra_env={
         "LC_ALL": "C",
       })
-      guard @env.current_dir() is Some(new_cwd)
-      guard prev_cwd == new_cwd
+      guard! @env.current_dir() is Some(new_cwd)
+      guard! prev_cwd == new_cwd
     })
     let files = r
       .read_all()
@@ -34,13 +34,10 @@ async test "set cwd" {
       .replace_all(old="\r\n", new="\n")
       .split("\n")
       .to_array()
-      |> then(x => {
-        x.sort()
-        x
-      })
-    @json.inspect(files, content=[
-      "stub.c", "unix.mbt", "README.md", "windows.c", "process.mbt", "windows.mbt",
-      "cwd_test.mbt", "env_test.mbt", "redirect.mbt", "README.mbt.md", "moon.pkg.json",
+    files.sort()
+    @json.json_inspect(files, content=[
+      "stub.c", "moon.pkg", "unix.mbt", "README.md", "windows.c", "process.mbt",
+      "windows.mbt", "cwd_test.mbt", "env_test.mbt", "redirect.mbt", "README.mbt.md",
       "test_programs", "wait_test.mbt", "basic_test.mbt", "cancel_test.mbt", "helper_test.mbt",
       "cancellation.mbt", "redirect_test.mbt", "unimplemented.mbt", "pkg.generated.mbti",
       "commands_for_test.mbt", "unimplemented_test.mbt", "windows_escape_wbtest.mbt",

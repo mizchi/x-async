@@ -46,7 +46,7 @@ pub async fn start_echo_server() -> Unit {
     let ws = @websocket.from_http_server(request, conn)
     defer ws.close()
     try {
-      for {
+      while true {
         let msg = ws.recv()
         match msg.kind {
           Text => {
@@ -64,7 +64,7 @@ pub async fn start_echo_server() -> Unit {
     } catch {
       @websocket.ConnectionClosed(e, reason) =>
         println(
-          "Client \{client_addr} disconnected with \{e}, reason: \{reason}",
+          "Client \{client_addr} disconnected with \{e}, reason: \{@debug.to_string(reason)}",
         )
       e => println("Error with client \{client_addr}: \{e}")
     }

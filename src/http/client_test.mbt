@@ -19,28 +19,29 @@ async fn test_server(server : @http.Server, log : &Logger) -> Unit {
       "server received request: \{request.meth} \{request.path}\n",
     )
     while body.read_some() is Some(data) {
-      let data = @encoding/utf8.decode(data)
+      let data = @utf8.decode(data)
       log.write_string("server received: \{data}")
     }
     conn.send_response(200, "OK")
     log.write_string("server: sending \{request.meth} response part 1\n")
-    conn..write("\{request.meth} response part 1\n")..flush()
+    conn.write("\{request.meth} response part 1\n")
+    conn.flush()
     @async.sleep(100)
     log.write_string("server: sending \{request.meth} response part 2\n")
-    conn..write("\{request.meth} response part 2\n")
+    conn.write("\{request.meth} response part 2\n")
   })
 }
 
 ///|
 async test "request streaming" {
-  let log = StringBuilder::new()
+  let log = StringBuilder()
   @async.with_task_group(group => {
     let server = @http.Server::new(@socket.Addr::parse("127.0.0.1:0"))
     let port = server.addr().port()
     group.spawn_bg(no_wait=true, () => test_server(server, log))
     async fn fetch_response(client : @http.Client) {
       while client.read_some() is Some(data) {
-        let data = @encoding/utf8.decode(data)
+        let data = @utf8.decode(data)
         log.write_string("client received: \{data}")
       }
     }
@@ -61,7 +62,8 @@ async test "request streaming" {
       defer client.close()
       @async.sleep(100)
       log.write_string("client: sending PUT data part 1\n")
-      client..write("PUT data part 1\n")..flush()
+      client.write("PUT data part 1\n")
+      client.flush()
       @async.sleep(100)
       log.write_string("client: sending PUT data part 2\n")
       client.write("PUT data part 2\n")
@@ -75,7 +77,8 @@ async test "request streaming" {
       defer client.close()
       @async.sleep(100)
       log.write_string("client: sending POST data part 1\n")
-      client..write("POST data part 1\n")..flush()
+      client.write("POST data part 1\n")
+      client.flush()
       @async.sleep(100)
       log.write_string("client: sending POST data part 2\n")
       client.write("POST data part 2\n")

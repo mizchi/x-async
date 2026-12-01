@@ -20,12 +20,11 @@ async fn serve_directory(
 ) -> Unit {
   let files = dir.read_all()
   files.sort()
-  conn
-  ..send_response(200, "OK", extra_headers={ "Content-Type": "text/html" })
-  ..write("<!DOCTYPE html><html><head></head><body>")
-  ..write("<h1>\{path}</h1>\n")
-  ..write("<div style=\"margin: 1em; font-size: 15pt\">")
-  ..write("<a href=\"\{path}?download_zip\">download as zip</a><br/><br/>\n")
+  conn.send_response(200, "OK", extra_headers={ "Content-Type": "text/html" })
+  conn.write("<!DOCTYPE html><html><head></head><body>")
+  conn.write("<h1>\{path}</h1>\n")
+  conn.write("<div style=\"margin: 1em; font-size: 15pt\">")
+  conn.write("<a href=\"\{path}?download_zip\">download as zip</a><br/><br/>\n")
   if path[:-1].rev_find("/") is Some(index) {
     let parent : StringView = if index == 0 { "/" } else { path[:index] }
     conn.write("<a href=\"\{parent}\">..</a><br/><br/>\n")
@@ -34,7 +33,8 @@ async fn serve_directory(
     let sep = if path is [.., '/'] { "" } else { "/" }
     conn.write("<a href=\"\{path}\{sep}\{file}\">\{file}</a><br/>\n")
   }
-  conn..write("</div></body></html>")..end_response()
+  conn.write("</div></body></html>")
+  conn.end_response()
 }
 
 ///|
@@ -55,10 +55,9 @@ async fn serve_file(
     [.., .. ".mkv"] => "video/x-matroska"
     _ => "appliaction/octet-stream"
   }
-  conn
-  ..send_response(200, "OK", extra_headers={ "Content-Type": content_type })
-  ..write_reader(file)
-  ..end_response()
+  conn.send_response(200, "OK", extra_headers={ "Content-Type": content_type })
+  conn.write_reader(file)
+  conn.end_response()
 }
 
 ///|
@@ -74,14 +73,14 @@ async fn serve_zip(conn : @http.ServerConnection, path : String) -> Unit {
   let full_path = @fs.realpath(path)
   let path_sep = if is_windows { "\\" } else { "/" }
   let base_name = if full_path.rev_find(path_sep) is Some(i) {
-    full_path[i + 1:].to_string()
+    full_path[i + 1:].to_owned()
   } else {
     path
   }
-  @async.with_task_group(fn(group) {
+  @async.with_task_group(async fn(group) {
     let (we_read_from_zip, zip_write_to_us) = @process.read_from_process()
     defer we_read_from_zip.close()
-    group.spawn_bg(fn() {
+    group.spawn_bg(async fn() {
       if is_windows {
         @process.run(
           "tar",
@@ -94,13 +93,12 @@ async fn serve_zip(conn : @http.ServerConnection, path : String) -> Unit {
         |> ignore
       }
     })
-    conn
-    ..send_response(200, "OK", extra_headers={
+    conn.send_response(200, "OK", extra_headers={
       "Content-Type": "application/octet-stream",
       "Content-Disposition": "filename=\{base_name}.zip",
     })
-    ..write_reader(we_read_from_zip)
-    ..end_response()
+    conn.write_reader(we_read_from_zip)
+    conn.end_response()
   })
 }
 
@@ -109,22 +107,23 @@ let page_for_404 : Bytes = b"<html><head></head><body>Page Not Found</body></htm
 
 ///|
 async fn serve_404(conn : @http.ServerConnection) -> Unit {
-  conn
-  ..send_response(404, "NotFound", extra_headers={ "Content-Type": "text/html" })
-  ..write(page_for_404)
-  ..end_response()
+  conn.send_response(404, "NotFound", extra_headers={
+    "Content-Type": "text/html",
+  })
+  conn.write(page_for_404)
+  conn.end_response()
 }
 
 ///|
 pub async fn server_main(
   server : @http.Server,
   path~ : String,
-  log? : (String) -> Unit = println,
+  log~ : (String) -> Unit = println,
 ) -> Unit {
   let base_path = path
   server.run_forever((request, _body, conn) => {
     let (path, download_zip) = match request.path {
-      [.. path, .. "?download_zip"] => (path.to_string(), true)
+      [.. path, .. "?download_zip"] => (path.to_owned(), true)
       path => (path, false)
     }
     log("serving \{path}")

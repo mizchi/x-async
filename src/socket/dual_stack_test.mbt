@@ -22,14 +22,14 @@ let all_protocol_preferences : FixedArray[@socket.IpProtocolPreference] = [
 
 ///|
 async test "Only_V4 server" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let server = @socket.TcpServer::new(@socket.Addr::parse("0.0.0.0:0"))
     let port = server.addr().port()
-    root.spawn_bg(no_wait=true, fn() {
+    root.spawn_bg(no_wait=true, async fn() {
       server.run_forever((conn, addr) => {
         let addr_str = addr.to_string()
-        guard addr_str.rev_find(":") is Some(ip_end)
+        guard! addr_str.rev_find(":") is Some(ip_end)
         let ip = addr_str[:ip_end]
         let msg = conn.read_all().text()
         log.write_string("server received \{repr(msg)} from \{ip}\n")
@@ -46,9 +46,9 @@ async test "Only_V4 server" {
     }
 
     for protocol in all_protocol_preferences {
-      let result = try? client(protocol)
+      let result = Ok(client(protocol)) catch { error => Err(error) }
       @async.sleep(100)
-      log.write_string("client(\{protocol}): \{result}\n")
+      log.write_string("client(\{protocol}): \{@debug.to_string(result)}\n")
     }
     // give some time for the server to process the last connection
     @async.sleep(300)
@@ -70,17 +70,17 @@ async test "Only_V4 server" {
 
 ///|
 async test "Only_V6 server" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let server = @socket.TcpServer::new(
       @socket.Addr::parse("[::]:0"),
       dual_stack=false,
     )
     let port = server.addr().port()
-    root.spawn_bg(no_wait=true, fn() {
+    root.spawn_bg(no_wait=true, async fn() {
       server.run_forever((conn, addr) => {
         let addr_str = addr.to_string()
-        guard addr_str.rev_find(":") is Some(ip_end)
+        guard! addr_str.rev_find(":") is Some(ip_end)
         let ip = addr_str[:ip_end]
         let msg = conn.read_all().text()
         log.write_string("server received \{repr(msg)} from \{ip}\n")
@@ -97,9 +97,9 @@ async test "Only_V6 server" {
     }
 
     for protocol in all_protocol_preferences {
-      let result = try? client(protocol)
+      let result = Ok(client(protocol)) catch { error => Err(error) }
       @async.sleep(100)
-      log.write_string("client(\{protocol}): \{result}\n")
+      log.write_string("client(\{protocol}): \{@debug.to_string(result)}\n")
     }
     // give some time for the server to process the last connection
     @async.sleep(300)
@@ -121,14 +121,14 @@ async test "Only_V6 server" {
 
 ///|
 async test "dual stack server" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let server = @socket.TcpServer::new(@socket.Addr::parse("[::]:0"))
     let port = server.addr().port()
-    root.spawn_bg(no_wait=true, fn() {
+    root.spawn_bg(no_wait=true, async fn() {
       server.run_forever((conn, addr) => {
         let addr_str = addr.to_string()
-        guard addr_str.rev_find(":") is Some(ip_end)
+        guard! addr_str.rev_find(":") is Some(ip_end)
         let ip = addr_str[:ip_end]
         let msg = conn.read_all().text()
         log.write_string("server received \{repr(msg)} from \{ip}\n")
@@ -141,9 +141,9 @@ async test "dual stack server" {
     }
 
     for protocol in all_protocol_preferences {
-      let result = try? client(protocol)
+      let result = Ok(client(protocol)) catch { error => Err(error) }
       @async.sleep(100)
-      log.write_string("client(\{protocol}): \{result}\n")
+      log.write_string("client(\{protocol}): \{@debug.to_string(result)}\n")
     }
     // give some time for the server to process the last connection
     @async.sleep(300)
@@ -166,18 +166,18 @@ async test "dual stack server" {
 
 ///|
 async test "Only_V4 UDP server" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let server = @socket.UdpServer::new(@socket.Addr::parse("0.0.0.0:0"))
     let port = server.addr().port()
-    root.spawn_bg(no_wait=true, fn() {
+    root.spawn_bg(no_wait=true, async fn() {
       defer server.close()
       let buf = FixedArray::make(1024, b'\x00')
-      for {
+      while true {
         let (len, addr) = server.recvfrom(buf)
-        let msg = @encoding/utf8.decode(buf.unsafe_reinterpret_as_bytes()[:len])
+        let msg = @utf8.decode(buf.unsafe_reinterpret_as_bytes()[:len])
         let addr_str = addr.to_string()
-        guard addr_str.rev_find(":") is Some(ip_end)
+        guard! addr_str.rev_find(":") is Some(ip_end)
         let ip = addr_str[:ip_end]
         log.write_string("server received \{repr(msg)} from \{ip}\n")
       }
@@ -186,13 +186,13 @@ async test "Only_V4 UDP server" {
       let addr = @socket.Addr::resolve("localhost", port~, protocol~)
       let client = @socket.UdpClient::new(addr)
       defer client.close()
-      client.send("message")
+      client.send(b"message")
     }
 
     for protocol in all_protocol_preferences {
-      let result = try? client(protocol)
+      let result = Ok(client(protocol)) catch { error => Err(error) }
       @async.sleep(100)
-      log.write_string("client(\{protocol}): \{result}\n")
+      log.write_string("client(\{protocol}): \{@debug.to_string(result)}\n")
     }
     // give some time for the server to process the last connection
     @async.sleep(300)
@@ -213,21 +213,21 @@ async test "Only_V4 UDP server" {
 
 ///|
 async test "Only_V6 UDP server" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let server = @socket.UdpServer::new(
       @socket.Addr::parse("[::]:0"),
       dual_stack=false,
     )
     let port = server.addr().port()
-    root.spawn_bg(no_wait=true, fn() {
+    root.spawn_bg(no_wait=true, async fn() {
       defer server.close()
       let buf = FixedArray::make(1024, b'\x00')
-      for {
+      while true {
         let (len, addr) = server.recvfrom(buf)
-        let msg = @encoding/utf8.decode(buf.unsafe_reinterpret_as_bytes()[:len])
+        let msg = @utf8.decode(buf.unsafe_reinterpret_as_bytes()[:len])
         let addr_str = addr.to_string()
-        guard addr_str.rev_find(":") is Some(ip_end)
+        guard! addr_str.rev_find(":") is Some(ip_end)
         let ip = addr_str[:ip_end]
         log.write_string("server received \{repr(msg)} from \{ip}\n")
       }
@@ -236,13 +236,13 @@ async test "Only_V6 UDP server" {
       let addr = @socket.Addr::resolve("localhost", port~, protocol~)
       let client = @socket.UdpClient::new(addr)
       defer client.close()
-      client.send("message")
+      client.send(b"message")
     }
 
     for protocol in all_protocol_preferences {
-      let result = try? client(protocol)
+      let result = Ok(client(protocol)) catch { error => Err(error) }
       @async.sleep(100)
-      log.write_string("client(\{protocol}): \{result}\n")
+      log.write_string("client(\{protocol}): \{@debug.to_string(result)}\n")
     }
     // give some time for the server to process the last connection
     @async.sleep(300)
@@ -263,18 +263,18 @@ async test "Only_V6 UDP server" {
 
 ///|
 async test "dual stack UDP server" {
-  let log = StringBuilder::new()
-  @async.with_task_group(fn(root) {
+  let log = StringBuilder()
+  @async.with_task_group(async fn(root) {
     let server = @socket.UdpServer::new(@socket.Addr::parse("[::]:0"))
     let port = server.addr().port()
-    root.spawn_bg(no_wait=true, fn() {
+    root.spawn_bg(no_wait=true, async fn() {
       defer server.close()
       let buf = FixedArray::make(1024, b'\x00')
-      for {
+      while true {
         let (len, addr) = server.recvfrom(buf)
-        let msg = @encoding/utf8.decode(buf.unsafe_reinterpret_as_bytes()[:len])
+        let msg = @utf8.decode(buf.unsafe_reinterpret_as_bytes()[:len])
         let addr_str = addr.to_string()
-        guard addr_str.rev_find(":") is Some(ip_end)
+        guard! addr_str.rev_find(":") is Some(ip_end)
         let ip = addr_str[:ip_end]
         log.write_string("server received \{repr(msg)} from \{ip}\n")
       }
@@ -283,13 +283,13 @@ async test "dual stack UDP server" {
       let addr = @socket.Addr::resolve("localhost", port~, protocol~)
       let client = @socket.UdpClient::new(addr)
       defer client.close()
-      client.send("message")
+      client.send(b"message")
     }
 
     for protocol in all_protocol_preferences {
-      let result = try? client(protocol)
+      let result = Ok(client(protocol)) catch { error => Err(error) }
       @async.sleep(100)
-      log.write_string("client(\{protocol}): \{result}\n")
+      log.write_string("client(\{protocol}): \{@debug.to_string(result)}\n")
     }
     // give some time for the server to process the last connection
     @async.sleep(300)

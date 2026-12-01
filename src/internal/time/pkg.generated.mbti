@@ -11,4 +11,3 @@ pub fn ms_since_epoch() -> Int64
 // Type aliases
 
 // Traits
-

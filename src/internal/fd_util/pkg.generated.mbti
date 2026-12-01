@@ -2,27 +2,28 @@
 package "moonbitlang/async/internal/fd_util"
 
 // Values
-pub fn close(Int, kind~ : FileKind, context~ : String) -> Unit raise
+pub fn close(Int32, kind~ : FileKind, context~ : String) -> Unit raise
 
-pub fn fd_is_nonblocking(Int, context~ : String) -> Bool raise
+pub fn fd_is_nonblocking(Int32, context~ : String) -> Bool raise
 
-pub fn fd_is_valid(Int) -> Bool
+pub fn fd_is_valid(Int32) -> Bool
 
-pub fn get_fd_kind_sync(Int, context~ : String) -> FileKind raise
+pub fn get_fd_kind_sync(Int32, context~ : String) -> FileKind raise
 
-pub let invalid_fd : Int
+pub let invalid_fd : Int32
 
-pub fn pipe(read_end_is_async~ : Bool, write_end_is_async~ : Bool, context~ : String) -> (Int, Int) raise
+pub fn pipe(read_end_is_async~ : Bool, write_end_is_async~ : Bool, context~ : String) -> (Int32, Int32) raise
 
-pub fn set_blocking(Int, context~ : String) -> Unit raise
+pub fn set_blocking(Int32, context~ : String) -> Unit raise
 
-pub fn set_cloexec(Int, context~ : String) -> Unit raise
+pub fn set_cloexec(Int32, context~ : String) -> Unit raise
 
-pub fn set_nonblocking(Int, context~ : String) -> Unit raise
+pub fn set_nonblocking(Int32, context~ : String) -> Unit raise
 
 // Errors
 
 // Types and methods
+#derive(Eq, Show)
 pub(all) enum FileKind {
   Unknown
   Regular
@@ -35,17 +36,14 @@ pub(all) enum FileKind {
 }
 pub fn FileKind::can_poll(Self) -> Bool
 pub fn FileKind::from_sys_kind(Int64) -> Self
-pub impl Eq for FileKind
-pub impl Show for FileKind
 
 type FileTime
-pub fn FileTime::atime(Self) -> (Int64, Int)
-pub fn FileTime::ctime(Self) -> (Int64, Int)
-pub fn FileTime::mtime(Self) -> (Int64, Int)
+pub fn FileTime::atime(Self) -> (Int64, Int32)
+pub fn FileTime::ctime(Self) -> (Int64, Int32)
+pub fn FileTime::mtime(Self) -> (Int64, Int32)
 pub fn FileTime::new() -> Self
 
 // Type aliases
-pub type Fd = Int
+pub type Fd = Int32
 
 // Traits
-

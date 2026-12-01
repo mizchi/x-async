@@ -14,23 +14,23 @@
 
 ///|
 // we currently allow at most 2^16 bytes in a single frame when sending
-const MAX_HEADER_SIZE : Int = 8 + 8 + 16
+const MAX_HEADER_SIZE : Int32 = 8 + 8 + 16
 
 ///|
-const MASK_SIZE : Int = 4
+const MASK_SIZE : Int32 = 4
 
 ///|
 priv trait Transport: @io.Reader + @io.Writer {
-  close(Self) -> Unit
+  fn close(Self) -> Unit
 }
 
 ///|
-impl Transport for @http.Client with close(self) {
+impl Transport for @http.Client with fn close(self) {
   self.close()
 }
 
 ///|
-impl Transport for @http.ServerConnection with close(self) {
+impl Transport for @http.ServerConnection with fn close(self) {
   self.close()
 }
 
@@ -67,7 +67,7 @@ struct Conn {
   // when perform masking on the receiving side,
   // user may request data in a non 4-byte aligned manner.
   // In this case, we use `mask_offset` to store current offset in the mask.
-  mut mask_offset : Int
+  mut mask_offset : Int32
 
   // when receiving a text message,
   // we perform rolling UTF8 validation to confront to the protocol spec.
@@ -76,7 +76,7 @@ struct Conn {
   // the remaining number of bytes expected in the current UTF8 character,
   // so that we can continue UTF8 validation when more data arrives.
   // `-1` indicates that current message is a binary message.
-  mut utf8_remaining : Int
+  mut utf8_remaining : Int32
 
   // =================
   // state for writing
@@ -102,7 +102,7 @@ struct Conn {
 
   // We reserve some fixed space at the start of `write_buf` for header,
   // `payload_start` is the start offset of message payload in the buffer.
-  payload_start : Int
+  payload_start : Int32
 
   // The kind of the message currently being sent.
   // If the value is `None`, we are not in the middle of a message.
@@ -119,7 +119,7 @@ struct Conn {
   write_buf : FixedArray[Byte]
 
   // the length of *payload* currently buffered in `write_buf`
-  mut write_len : Int
+  mut write_len : Int32
 
   // The set of PING requests that are sent but not yet acknowledged.
   // According to the WebSocket protocol,
@@ -148,7 +148,7 @@ pub struct Message {
 ///|
 fn Conn::new(
   transport : &Transport,
-  max_frame_size : Int,
+  max_frame_size : Int32,
   mask~ : @random.Rand?,
 ) -> Conn {
   {
@@ -199,7 +199,7 @@ pub fn Conn::close(self : Conn) -> Unit {
 ///    For example it should NOT be called when protocol error or network error occurs.
 pub async fn Conn::send_close(
   self : Conn,
-  code? : CloseCode = Normal,
+  code~ : CloseCode = Normal,
   reason? : String,
 ) -> Unit {
   if self.closed is Some(err) {
@@ -252,7 +252,7 @@ async fn Conn::flush_frame_unprotected(
 
   // actually send the frame
   let data = self.write_buf.unsafe_reinterpret_as_bytes()[frame_start:frame_end]
-  self.transport.write(data)
+  @io.Writer::write(self.transport, data)
   self.write_len = 0
 }
 
@@ -267,7 +267,7 @@ async fn Conn::send_close_unchecked(
 
   // discard current message and send the `close` frame
   self.write_buf.unsafe_write_uint16_be(self.payload_start, code.to_uint16())
-  let reason_bytes = @encoding/utf8.encode(reason.unwrap_or(""))
+  let reason_bytes = @utf8.encode(reason.unwrap_or(""))
   if reason_bytes.length() > 123 {
     // Close reason too long
     // TODO: should we close the connection anyway?
@@ -287,7 +287,7 @@ async fn Conn::send_close_unchecked(
 async fn[X] Conn::protocol_error(
   self : Conn,
   reason : String,
-  code? : CloseCode = ProtocolError,
+  code~ : CloseCode = ProtocolError,
 ) -> X {
   let err : WebSocketError = ProtocolError(reason)
   if self.closed is None {
@@ -304,7 +304,7 @@ async fn Conn::recv_frame_header(self : Conn) -> FrameHeader {
   }
 
   // Read first two bytes
-  guard self.transport.read_exactly(2)
+  guard! @io.Reader::read_exactly(self.transport, 2)
     is [
       u1be(fin),
       u1be(rsv1),
@@ -336,13 +336,13 @@ async fn Conn::recv_frame_header(self : Conn) -> FrameHeader {
 
   // Validate payload length according to RFC 6455 Section 5.2
   if payload_len == 126L {
-    guard self.transport.read_exactly(2) is [u16be(len)]
+    guard! @io.Reader::read_exactly(self.transport, 2) is [u16be(len)]
     payload_len = len.to_int64()
     if payload_len < 126L {
       self.protocol_error("Invalid payload length format")
     }
   } else if payload_len == 127L {
-    guard self.transport.read_exactly(8) is [u64be(len)]
+    guard! @io.Reader::read_exactly(self.transport, 8) is [u64be(len)]
     payload_len = len.reinterpret_as_int64()
     if payload_len < 0L {
       self.protocol_error("Invalid payload length format")
@@ -353,11 +353,11 @@ async fn Conn::recv_frame_header(self : Conn) -> FrameHeader {
   }
   self.read_mask = if masked != 0 {
     self.mask_offset = 0
-    Some(self.transport.read_exactly(4))
+    Some(@io.Reader::read_exactly(self.transport, 4))
   } else {
     None
   }
-  { opcode, fin: fin != 0, payload_len }
+  { opcode, fin: fin != 0, payload_len, }
 }
 
 ///|
@@ -374,7 +374,8 @@ async fn Conn::handle_ping(self : Conn, frame : FrameHeader) -> Unit {
     len.to_byte()
   }
   for received = 0; received < len; {
-    let n = self.transport.read(
+    let n = @io.Reader::read(
+      self.transport,
       pong_message,
       offset=payload_start + received,
       max_len=len - received,
@@ -392,7 +393,7 @@ async fn Conn::handle_ping(self : Conn, frame : FrameHeader) -> Unit {
   }
   self.write_lock.acquire()
   defer self.write_lock.release()
-  self.transport.write(pong_message.unsafe_reinterpret_as_bytes())
+  @io.Writer::write(self.transport, pong_message.unsafe_reinterpret_as_bytes())
 }
 
 ///|
@@ -401,7 +402,12 @@ async fn Conn::handle_pong(self : Conn, frame : FrameHeader) -> Unit {
   let len = frame.payload_len.to_int()
   let msg = FixedArray::make(len, b'\x00')
   for received = 0; received < len; {
-    let n = self.transport.read(msg, offset=received, max_len=len - received)
+    let n = @io.Reader::read(
+      self.transport,
+      msg,
+      offset=received,
+      max_len=len - received,
+    )
     guard n > 0 else { self.protocol_error("Unexpected EOF") }
     continue received + n
   }
@@ -430,7 +436,8 @@ async fn Conn::handle_close(self : Conn, frame : FrameHeader) -> Unit {
     len.to_byte()
   }
   for received = 0; received < len; {
-    let n = self.transport.read(
+    let n = @io.Reader::read(
+      self.transport,
       reply,
       offset=payload_start + received,
       max_len=len - received,
@@ -443,7 +450,7 @@ async fn Conn::handle_close(self : Conn, frame : FrameHeader) -> Unit {
   }
   let payload = reply.unsafe_reinterpret_as_bytes()[payload_start:]
   let (close_code, reason) = if payload is [u16be(code), .. reason] {
-    let reason = @encoding/utf8.decode(reason) catch {
+    let reason = @utf8.decode(reason) catch {
       _ =>
         self.protocol_error(
           "Invalid UTF8 in close reason",
@@ -464,63 +471,81 @@ async fn Conn::handle_close(self : Conn, frame : FrameHeader) -> Unit {
   }
   self.write_lock.acquire()
   defer self.write_lock.release()
-  self.transport.write(reply.unsafe_reinterpret_as_bytes())
+  @io.Writer::write(self.transport, reply.unsafe_reinterpret_as_bytes())
 }
 
 ///|
 pub async fn Conn::recv(self : Conn) -> Message {
   if self.curr_message is Some(msg) {
-    while msg.drop(1024) == 1024 {
+    while @io.Reader::drop(msg, 1024) == 1024 {
       ()
     }
     if msg.state is (Active | Closed) {
       msg.state = Interrupted
     }
   }
-  let kind : MessageKind = loop self.recv_frame_header() {
-    { opcode: Close, .. } as frame => {
-      self.handle_close(frame)
-      continue self.recv_frame_header()
-    }
-    { opcode: Ping, .. } as frame => {
-      self.handle_ping(frame)
-      continue self.recv_frame_header()
-    }
-    { opcode: Pong, .. } as frame => {
-      self.handle_pong(frame)
-      continue self.recv_frame_header()
-    }
-    { opcode: Continuation, .. } =>
-      self.protocol_error("Unexpected continuation frame")
-    { opcode: Text, fin, payload_len } => {
-      if !fin {
-        self.read_opcode = Some(Text)
+  let kind : MessageKind = for header = self.recv_frame_header() {
+    match header {
+      { opcode: Close, .. } as frame => {
+        self.handle_close(frame)
+        continue self.recv_frame_header()
       }
-      self.curr_frame_remaining = payload_len
-      self.utf8_remaining = 0
-      Text
-    }
-    { opcode: Binary, fin, payload_len } => {
-      if !fin {
-        self.read_opcode = Some(Binary)
+      { opcode: Ping, .. } as frame => {
+        self.handle_ping(frame)
+        continue self.recv_frame_header()
       }
-      self.curr_frame_remaining = payload_len
-      self.utf8_remaining = -1
-      Binary
+      { opcode: Pong, .. } as frame => {
+        self.handle_pong(frame)
+        continue self.recv_frame_header()
+      }
+      { opcode: Continuation, .. } =>
+        self.protocol_error("Unexpected continuation frame")
+      { opcode: Text, fin, payload_len, } => {
+        if !fin {
+          self.read_opcode = Some(Text)
+        }
+        self.curr_frame_remaining = payload_len
+        self.utf8_remaining = 0
+        break Text
+      }
+      { opcode: Binary, fin, payload_len, } => {
+        if !fin {
+          self.read_opcode = Some(Binary)
+        }
+        self.curr_frame_remaining = payload_len
+        self.utf8_remaining = -1
+        break Binary
+      }
     }
   }
-  let message = { kind, conn: self, state: Active }
+  let message = { kind, conn: self, state: Active, }
   self.curr_message = Some(message)
   message
 }
 
 ///|
-pub impl @io.Reader for Message with _get_internal_buffer(self) {
+pub extend Message with @io.Reader::{
+  read_all,
+  read_exactly,
+  read_some,
+  read,
+  read_until,
+  drop,
+}
+
+///|
+pub impl @io.Reader for Message with fn _get_internal_buffer(self) {
   self.conn.read_buf
 }
 
 ///|
-pub impl @io.Reader for Message with _direct_read(self, buf, offset~, max_len~) {
+#warnings("-fragile_catch_all")
+pub impl @io.Reader for Message with fn _direct_read(
+  self,
+  buf,
+  offset~,
+  max_len~,
+) {
   match self.state {
     Active => ()
     Closed => return 0
@@ -573,7 +598,7 @@ pub impl @io.Reader for Message with _direct_read(self, buf, offset~, max_len~) 
 
   // we have a non-empty frame pending, read from that frame
   let max_len = @cmp.minimum(conn.curr_frame_remaining, max_len.to_int64()).to_int()
-  let n = conn.transport.read(buf, offset~, max_len~) catch {
+  let n = @io.Reader::read(conn.transport, buf, offset~, max_len~) catch {
     err => {
       self.state = Error(err)
       raise err
@@ -662,11 +687,15 @@ async fn Conn::flush(self : Conn) -> Unit {
 }
 
 ///|
+#warnings("-deprecated")
+pub extend Conn with @io.Writer::{write, write_reader, write_string}
+
+///|
 /// Write content to the current message being sent.
 /// The message may be fragmented into multiple WebSocket frames automatically.
 /// Writing message content is buffered.
 /// To ensure immediate delivery of data, call `flush` manually.
-pub impl @io.Writer for Conn with write_once(self, buf, offset~, len~) {
+pub impl @io.Writer for Conn with fn write_once(self, buf, offset~, len~) {
   if self.payload_start + self.write_len >= self.write_buf.length() {
     self.flush()
   }
@@ -683,14 +712,18 @@ pub impl @io.Writer for Conn with write_once(self, buf, offset~, len~) {
 /// Convenient helper for sending a single text message.
 /// To send large message lazily, see `start_message`.
 pub async fn Conn::send_text(self : Conn, text : StringView) -> Unit {
-  self..start_message(Text)..write(text)..end_message()
+  self.start_message(Text)
+  @io.Writer::write(self, text)
+  self.end_message()
 }
 
 ///|
 /// Convenient helper for sending a single binary message.
 /// To send large message lazily, see `start_message`.
 pub async fn Conn::send_binary(self : Conn, data : BytesView) -> Unit {
-  self..start_message(Binary)..write(data)..end_message()
+  self.start_message(Binary)
+  @io.Writer::write(self, data)
+  self.end_message()
 }
 
 ///|
@@ -715,7 +748,7 @@ pub async fn Conn::ping(self : Conn, msg? : BytesView) -> Unit {
     None => @tls.rand_bytes(64)
   }
   let len = msg.length()
-  guard len <= 125
+  guard! len <= 125
   let payload_start = if self.write_mask is Some(_) { 2 + MASK_SIZE } else { 2 }
   let frame = FixedArray::make(payload_start + len, b'\x00')
   frame[0] = 0x89
@@ -733,9 +766,9 @@ pub async fn Conn::ping(self : Conn, msg? : BytesView) -> Unit {
   {
     self.write_lock.acquire()
     defer self.write_lock.release()
-    self.transport.write(frame.unsafe_reinterpret_as_bytes())
+    @io.Writer::write(self.transport, frame.unsafe_reinterpret_as_bytes())
   }
-  let msg = msg.to_bytes()
+  let msg = msg.to_owned()
   guard !self.pings.contains(msg) else {
     raise Failure::Failure(
       "A PING request with the same payload is already pending",

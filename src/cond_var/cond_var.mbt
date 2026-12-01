@@ -37,7 +37,7 @@ struct Cond {
 ///|
 /// Create a new condition variable.
 pub fn Cond::new() -> Cond {
-  { waiters: @deque.new() }
+  { waiters: Deque([]), }
 }
 
 ///|
@@ -48,7 +48,7 @@ pub fn Cond::new() -> Cond {
 /// in this case, an cancellation will be raised from `wait`.
 pub async fn Cond::wait(cond : Cond) -> Unit {
   let coro = @coroutine.current_coroutine()
-  let waiter = { woken: false, coro: Some(coro) }
+  let waiter = { woken: false, coro: Some(coro), }
   cond.waiters.push_back(waiter)
   @coroutine.suspend() catch {
     _ if waiter.woken => ()
@@ -64,12 +64,11 @@ pub async fn Cond::wait(cond : Cond) -> Unit {
 /// waking up the first task waiting for the condition variable.
 /// If no task is waiting for the condition variable, nothing will happen.
 pub fn Cond::signal(cond : Cond) -> Unit {
-  loop cond.waiters.pop_front() {
-    None => ()
-    Some({ coro: None, .. }) => continue cond.waiters.pop_front()
-    Some({ coro: Some(coro), .. } as waiter) => {
+  while cond.waiters.pop_front() is Some(waiter) {
+    if waiter.coro is Some(coro) {
       waiter.woken = true
       coro.wake()
+      return
     }
   }
 }

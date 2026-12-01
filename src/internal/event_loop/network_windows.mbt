@@ -14,25 +14,25 @@
 
 ///|
 #cfg(platform="windows")
-extern "C" fn init_WSA_ffi() -> Int = "moonbitlang_async_init_WSA"
+extern "C" fn init_WSA_ffi() -> Int32 = "moonbitlang_async_init_WSA"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn cleanup_WSA_ffi() -> Int = "WSACleanup"
+extern "C" fn cleanup_WSA_ffi() -> Int32 = "WSACleanup"
 
 ///|
 #cfg(platform="windows")
 pub async fn IoHandle::recvfrom(
   handle : IoHandle,
   buf : FixedArray[Byte],
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   addr~ : Bytes,
   context~ : String,
-) -> Int {
+) -> Int32 {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard !handle.reading
+  guard! curr_loop.val is Some(evloop)
+  guard! !handle.reading
   handle.reading = true
   defer {
     handle.reading = false
@@ -56,14 +56,14 @@ pub async fn IoHandle::recvfrom(
 pub async fn IoHandle::sendto(
   handle : IoHandle,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   addr~ : Bytes,
   context~ : String,
-) -> Int {
+) -> Int32 {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard !handle.writing
+  guard! curr_loop.val is Some(evloop)
+  guard! !handle.writing
   handle.writing = true
   defer {
     handle.writing = false
@@ -84,11 +84,11 @@ pub async fn IoHandle::sendto(
 
 ///|
 #cfg(platform="windows")
-extern "C" fn connect_ffi(sock : @fd_util.Fd, result : IoResult) -> Int = "moonbitlang_async_connect"
+extern "C" fn connect_ffi(sock : @fd_util.Fd, result : IoResult) -> Int32 = "moonbitlang_async_connect"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn setup_connected_socket_ffi(sock : @fd_util.Fd) -> Int = "moonbitlang_async_setup_connected_socket"
+extern "C" fn setup_connected_socket_ffi(sock : @fd_util.Fd) -> Int32 = "moonbitlang_async_setup_connected_socket"
 
 ///|
 #cfg(platform="windows")
@@ -98,8 +98,8 @@ pub async fn IoHandle::connect(
   context~ : String,
 ) -> Unit {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard !handle.writing
+  guard! curr_loop.val is Some(evloop)
+  guard! !handle.writing
   handle.writing = true
   defer {
     handle.writing = false
@@ -126,14 +126,14 @@ extern "C" fn accept_ffi(
   server_sock : @fd_util.Fd,
   conn_sock : @fd_util.Fd,
   result : IoResult,
-) -> Int = "moonbitlang_async_accept"
+) -> Int32 = "moonbitlang_async_accept"
 
 ///|
 #cfg(platform="windows")
 extern "C" fn setup_accepted_socket_ffi(
   listen_sock : @fd_util.Fd,
   accept_sock : @fd_util.Fd,
-) -> Int = "moonbitlang_async_setup_accepted_socket"
+) -> Int32 = "moonbitlang_async_setup_accepted_socket"
 
 ///|
 #cfg(platform="windows")
@@ -143,8 +143,8 @@ pub async fn IoHandle::accept(
   context~ : String,
 ) -> IoHandle {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard !handle.reading
+  guard! curr_loop.val is Some(evloop)
+  guard! !handle.reading
   handle.reading = true
   defer {
     handle.reading = false

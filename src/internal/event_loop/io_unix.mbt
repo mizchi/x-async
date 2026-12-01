@@ -18,7 +18,7 @@ struct IoHandle {
   mut fd : @fd_util.Fd
   kind : @fd_util.FileKind
   is_async : Bool
-  mut events : Int
+  mut events : Int32
   mut read : @coroutine.Coroutine?
   mut write : @coroutine.Coroutine?
 }
@@ -28,14 +28,14 @@ struct IoHandle {
 pub fn IoHandle::from_fd(
   fd : @fd_util.Fd,
   kind~ : @fd_util.FileKind,
-  is_async? : Bool = true,
+  is_async~ : Bool = true,
 ) -> IoHandle raise {
-  guard curr_loop.val is Some(evloop)
-  guard evloop.fds.get(fd) is None
+  guard! curr_loop.val is Some(evloop)
+  guard! evloop.fds.get(fd) is None
   if is_async {
     @fd_util.set_nonblocking(fd, context="@event_loop.IoHandle::from_fd()")
   }
-  let handle = { fd, kind, is_async, read: None, write: None, events: NoEvent }
+  let handle = { fd, kind, is_async, read: None, write: None, events: NoEvent, }
   evloop.fds[fd] = handle
   handle
 }
@@ -43,7 +43,7 @@ pub fn IoHandle::from_fd(
 ///|
 #cfg(not(platform="windows"))
 fn IoHandle::prepare_read(handle : IoHandle) -> Unit raise {
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   guard @fd_util.fd_is_valid(handle.fd) else {
     abort("file descriptor already closed")
   }
@@ -61,11 +61,11 @@ fn IoHandle::prepare_read(handle : IoHandle) -> Unit raise {
 ///|
 #cfg(not(platform="windows"))
 async fn IoHandle::wait_read(handle : IoHandle) -> Unit {
-  guard (handle.events & ReadEvent) != 0
+  guard! (handle.events & ReadEvent) != 0
   guard @fd_util.fd_is_valid(handle.fd) else {
     abort("file descriptor already closed")
   }
-  guard handle.read is None
+  guard! handle.read is None
   handle.read = Some(@coroutine.current_coroutine())
   defer {
     handle.read = None
@@ -76,7 +76,7 @@ async fn IoHandle::wait_read(handle : IoHandle) -> Unit {
 ///|
 #cfg(not(platform="windows"))
 fn IoHandle::prepare_write(handle : IoHandle) -> Unit raise {
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   guard @fd_util.fd_is_valid(handle.fd) else {
     abort("file descriptor already closed")
   }
@@ -94,11 +94,11 @@ fn IoHandle::prepare_write(handle : IoHandle) -> Unit raise {
 ///|
 #cfg(not(platform="windows"))
 async fn IoHandle::wait_write(handle : IoHandle) -> Unit {
-  guard (handle.events & WriteEvent) != 0
+  guard! (handle.events & WriteEvent) != 0
   guard @fd_util.fd_is_valid(handle.fd) else {
     abort("file descriptor already closed")
   }
-  guard handle.write is None
+  guard! handle.write is None
   let coro = @coroutine.current_coroutine()
   handle.write = Some(coro)
   defer {
@@ -113,10 +113,10 @@ async fn IoHandle::wait_write(handle : IoHandle) -> Unit {
 /// The underlying file descriptor is returned.
 #cfg(not(platform="windows"))
 pub fn IoHandle::detach_from_event_loop(handle : IoHandle) -> @fd_util.Fd {
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   guard @fd_util.fd_is_valid(handle.fd) else { @fd_util.invalid_fd }
   evloop.fds.remove(handle.fd)
-  if not(handle.events is NoEvent) {
+  if !(handle.events is NoEvent) {
     evloop.poll.remove(handle.fd, events=handle.events) catch {
       err => abort("detach \{handle.fd} from loop: \{err}")
     }
@@ -132,19 +132,19 @@ pub fn IoHandle::detach_from_event_loop(handle : IoHandle) -> @fd_util.Fd {
 extern "C" fn read_ffi(
   fd : @fd_util.Fd,
   buf : FixedArray[Byte],
-  offset~ : Int,
-  len~ : Int,
-) -> Int = "moonbitlang_async_read"
+  offset~ : Int32,
+  len~ : Int32,
+) -> Int32 = "moonbitlang_async_read"
 
 ///|
 #cfg(not(platform="windows"))
 pub async fn IoHandle::read(
   handle : IoHandle,
   buf : FixedArray[Byte],
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   context~ : String,
-) -> Int {
+) -> Int32 {
   if handle.is_async {
     @coroutine.check_cancellation()
     handle.prepare_read()
@@ -165,7 +165,7 @@ pub async fn IoHandle::read(
     ret
   } else {
     let cancel = if handle.kind.can_poll() {
-      guard curr_loop.val is Some(evloop)
+      guard! curr_loop.val is Some(evloop)
       Some(job_id => evloop.cancel_job_in_worker(job_id, context~))
     } else {
       None
@@ -180,12 +180,12 @@ pub async fn IoHandle::read(
 pub async fn IoHandle::read_at(
   handle : IoHandle,
   buf : FixedArray[Byte],
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   position~ : Int64,
   context~ : String,
-) -> Int {
-  guard !handle.kind.can_poll()
+) -> Int32 {
+  guard! !handle.kind.can_poll()
   let job = Job::read(handle.fd, buf, offset, len, position~)
   perform_job_in_worker(job, context~)
 }
@@ -196,19 +196,19 @@ pub async fn IoHandle::read_at(
 extern "C" fn write_ffi(
   fd : @fd_util.Fd,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
-) -> Int = "moonbitlang_async_write"
+  offset~ : Int32,
+  len~ : Int32,
+) -> Int32 = "moonbitlang_async_write"
 
 ///|
 #cfg(not(platform="windows"))
 pub async fn IoHandle::write(
   handle : IoHandle,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   context~ : String,
-) -> Int {
+) -> Int32 {
   if handle.is_async {
     @coroutine.check_cancellation()
     handle.prepare_write()
@@ -229,7 +229,7 @@ pub async fn IoHandle::write(
     ret
   } else {
     let cancel = if handle.kind.can_poll() {
-      guard curr_loop.val is Some(evloop)
+      guard! curr_loop.val is Some(evloop)
       Some(job_id => evloop.cancel_job_in_worker(job_id, context~))
     } else {
       None
@@ -244,12 +244,12 @@ pub async fn IoHandle::write(
 pub async fn IoHandle::write_at(
   handle : IoHandle,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   position~ : Int64,
   context~ : String,
 ) -> Unit {
-  guard !handle.kind.can_poll()
+  guard! !handle.kind.can_poll()
   let job = Job::write(handle.fd, buf, offset, len, position~)
   perform_job_in_worker(job, context~) |> ignore
 }

@@ -1,0 +1,12 @@
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/socket",
+  "moonbitlang/core/encoding/utf8" @encoding/utf8,
+}
+
+#cfg(target = "native")
+import {
+  "moonbitlang/core/debug",
+} for "test"
+
+pkgtype(kind: "executable")

@@ -1,0 +1,11 @@
+import {
+  "moonbitlang/async",
+}
+
+options(
+  targets: { "main.mbt": [ "wasm", "native", "wasm-gc" ] },
+)
+
+pkgtype(kind: "executable")
+
+supported_targets = "+native+wasm+wasm-gc"

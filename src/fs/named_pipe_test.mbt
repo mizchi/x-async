@@ -15,7 +15,7 @@
 ///|
 #cfg(not(platform="windows"))
 #borrow(path)
-extern "C" fn mkfifo(path : @os_string.OsString, mode : Int) -> Int = "mkfifo"
+extern "C" fn mkfifo(path : @os_string.OsString, mode : Int32) -> Int32 = "mkfifo"
 
 ///|
 #cfg(not(platform="windows"))
@@ -26,11 +26,10 @@ async test "cancel named fifo open" {
       @os_error.check_errno("mkfifo")
     }
     group.add_defer(() => @fs.remove(path))
-    let result = @async.with_timeout_opt(500, () => @fs.open(
-      path,
-      mode=ReadOnly,
-    ).close())
-    inspect(result, content="None")
+    let result = @async.with_timeout_opt(500, () => {
+      @fs.open(path, mode=ReadOnly).close()
+    })
+    @debug.debug_inspect(result, content="None")
   })
 }
 
@@ -49,8 +48,10 @@ async test "cancel named pipe open" {
   defer (try! @fd_util.close(server, kind=Pipe, context~))
   let client1 = @fs.open(path, mode=ReadOnly)
   defer client1.close()
-  let result = @async.with_timeout_opt(500, () => @fs.open(path, mode=ReadOnly).close())
-  inspect(result, content="None")
+  let result = @async.with_timeout_opt(500, () => {
+    @fs.open(path, mode=ReadOnly).close()
+  })
+  @debug.debug_inspect(result, content="None")
 }
 
 ///|
@@ -66,7 +67,7 @@ async test "named fifo" {
       let r = @fs.open(path, mode=ReadOnly)
       defer r.close()
       inspect(r.read_until("\n").unwrap_or(""), content="abcd")
-      inspect(
+      @debug.debug_inspect(
         @async.with_timeout_opt(250, () => r.read_all().text()),
         content="None",
       )
@@ -99,7 +100,7 @@ async test "named pipe" {
       let r = @fs.open(path, mode=ReadOnly)
       defer r.close()
       inspect(r.read_until("\n").unwrap_or(""), content="abcd")
-      inspect(
+      @debug.debug_inspect(
         @async.with_timeout_opt(250, () => r.read_all().text()),
         content="None",
       )
@@ -110,9 +111,9 @@ async test "named pipe" {
       @async.sleep(200)
       let w = @event_loop.IoHandle::from_fd(w, kind=Pipe)
       defer w.close()
-      ignore(w.write("abcd\n", offset=0, len=5, context=""))
+      ignore(w.write(b"abcd\n", offset=0, len=5, context=""))
       @async.sleep(500)
-      ignore(w.write("efgh", offset=0, len=4, context=""))
+      ignore(w.write(b"efgh", offset=0, len=4, context=""))
     })
   })
 }

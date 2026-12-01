@@ -21,10 +21,10 @@ priv type IoResult
 #cfg(platform="windows")
 #owned(buf)
 extern "C" fn IoResult::for_file(
-  job_id : Int,
+  job_id : Int32,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   position~ : Int64,
 ) -> IoResult = "moonbitlang_async_make_file_io_result"
 
@@ -32,33 +32,33 @@ extern "C" fn IoResult::for_file(
 #cfg(platform="windows")
 #owned(buf)
 extern "C" fn IoResult::for_socket(
-  job_id : Int,
+  job_id : Int32,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
-  flags~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
+  flags~ : Int32,
 ) -> IoResult = "moonbitlang_async_make_socket_io_result"
 
 ///|
 #cfg(platform="windows")
 #owned(buf, addr)
 extern "C" fn IoResult::for_socket_with_addr(
-  job_id : Int,
+  job_id : Int32,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
-  flags~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
+  flags~ : Int32,
   addr~ : Bytes,
 ) -> IoResult = "moonbitlang_async_make_socket_with_addr_io_result"
 
 ///|
 #cfg(platform="windows")
 #owned(addr)
-extern "C" fn IoResult::for_connect(job_id : Int, addr : Bytes) -> IoResult = "moonbitlang_async_make_connect_io_result"
+extern "C" fn IoResult::for_connect(job_id : Int32, addr : Bytes) -> IoResult = "moonbitlang_async_make_connect_io_result"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn IoResult::for_accept(job_id : Int) -> IoResult = "moonbitlang_async_make_accept_io_result"
+extern "C" fn IoResult::for_accept(job_id : Int32) -> IoResult = "moonbitlang_async_make_accept_io_result"
 
 ///|
 #cfg(platform="windows")
@@ -66,14 +66,14 @@ extern "C" fn IoResult::free(self : IoResult) = "moonbitlang_async_free_io_resul
 
 ///|
 #cfg(platform="windows")
-extern "C" fn IoResult::job_id(self : IoResult) -> Int = "moonbitlang_async_io_result_get_job_id"
+extern "C" fn IoResult::job_id(self : IoResult) -> Int32 = "moonbitlang_async_io_result_get_job_id"
 
 ///|
 #cfg(platform="windows")
 extern "C" fn IoResult::cancel_ffi(
   self : IoResult,
   handle : @fd_util.Fd,
-) -> Int = "moonbitlang_async_cancel_io_result"
+) -> Int32 = "moonbitlang_async_cancel_io_result"
 
 ///|
 #cfg(platform="windows")
@@ -98,7 +98,7 @@ fn IoResult::cancel(
 extern "C" fn IoResult::status_ffi(
   result : IoResult,
   handle : @fd_util.Fd,
-) -> Int = "moonbitlang_async_io_result_get_status"
+) -> Int32 = "moonbitlang_async_io_result_get_status"
 
 ///|
 #cfg(platform="windows")
@@ -106,7 +106,7 @@ fn IoResult::status(
   result : IoResult,
   handle : @fd_util.Fd,
   context~ : String,
-) -> Int raise {
+) -> Int32 raise {
   let n = result.status_ffi(handle)
   if n < 0 {
     if errno_is_cancelled(@os_error.get_errno()) {
@@ -135,10 +135,10 @@ struct IoHandle {
 pub fn IoHandle::from_fd(
   fd : @fd_util.Fd,
   kind~ : @fd_util.FileKind,
-  is_async? : Bool = true,
+  is_async~ : Bool = true,
 ) -> IoHandle raise {
-  guard curr_loop.val is Some(evloop)
-  guard evloop.fds.get(fd) is None
+  guard! curr_loop.val is Some(evloop)
+  guard! evloop.fds.get(fd) is None
   if is_async {
     evloop.poll.register(fd)
   }
@@ -158,7 +158,7 @@ pub fn IoHandle::from_fd(
 ///|
 #cfg(platform="windows")
 pub fn IoHandle::detach_from_event_loop(handle : IoHandle) -> @fd_util.Fd {
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   guard @fd_util.fd_is_valid(handle.fd) else { @fd_util.invalid_fd }
   evloop.fds.remove(handle.fd)
   let fd = handle.fd
@@ -170,7 +170,7 @@ pub fn IoHandle::detach_from_event_loop(handle : IoHandle) -> @fd_util.Fd {
 #cfg(platform="windows")
 async fn EventLoop::wait_for_io_result(
   evloop : EventLoop,
-  job_id : Int,
+  job_id : Int32,
   io_result : IoResult,
   handle : @fd_util.Fd,
   context~ : String,
@@ -180,21 +180,21 @@ async fn EventLoop::wait_for_io_result(
 
 ///|
 #cfg(platform="windows")
-extern "C" fn read_ffi(fd : @fd_util.Fd, result : IoResult) -> Int = "moonbitlang_async_read"
+extern "C" fn read_ffi(fd : @fd_util.Fd, result : IoResult) -> Int32 = "moonbitlang_async_read"
 
 ///|
 #cfg(platform="windows")
-extern "C" fn errno_is_read_eof(errno : Int) -> Bool = "moonbitlang_async_errno_is_read_EOF"
+extern "C" fn errno_is_read_eof(errno : Int32) -> Bool = "moonbitlang_async_errno_is_read_EOF"
 
 ///|
 #cfg(platform="windows")
 async fn IoHandle::generic_read(
   handle : IoHandle,
-  job_id : Int,
+  job_id : Int32,
   result : IoResult,
   context~ : String,
-) -> Int {
-  guard curr_loop.val is Some(evloop)
+) -> Int32 {
+  guard! curr_loop.val is Some(evloop)
   let n = read_ffi(handle.fd, result)
   if n >= 0 {
     // It is important to note that the logic here is correct
@@ -223,17 +223,17 @@ async fn IoHandle::generic_read(
 pub async fn IoHandle::read(
   handle : IoHandle,
   buf : FixedArray[Byte],
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   context~ : String,
-) -> Int {
+) -> Int32 {
   @coroutine.check_cancellation()
-  guard !handle.reading
+  guard! !handle.reading
   handle.reading = true
   defer {
     handle.reading = false
   }
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   if !handle.is_async {
     let job = Job::read(
       handle.fd,
@@ -282,14 +282,14 @@ pub async fn IoHandle::read(
 pub async fn IoHandle::read_at(
   handle : IoHandle,
   buf : FixedArray[Byte],
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   position~ : Int64,
   context~ : String,
-) -> Int {
+) -> Int32 {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard handle.kind is Regular
+  guard! curr_loop.val is Some(evloop)
+  guard! handle.kind is Regular
   let job = Job::read(handle.fd, buf, offset, len, position~)
   let cancel = job_id => evloop.cancel_job_in_worker(job_id, context~)
   perform_job_in_worker(job, context~, cancel~) catch {
@@ -300,17 +300,17 @@ pub async fn IoHandle::read_at(
 
 ///|
 #cfg(platform="windows")
-extern "C" fn write_ffi(fd : @fd_util.Fd, result : IoResult) -> Int = "moonbitlang_async_write"
+extern "C" fn write_ffi(fd : @fd_util.Fd, result : IoResult) -> Int32 = "moonbitlang_async_write"
 
 ///|
 #cfg(platform="windows")
 async fn IoHandle::generic_write(
   handle : IoHandle,
-  job_id : Int,
+  job_id : Int32,
   result : IoResult,
   context~ : String,
-) -> Int {
-  guard curr_loop.val is Some(evloop)
+) -> Int32 {
+  guard! curr_loop.val is Some(evloop)
   let n = write_ffi(handle.fd, result)
   if n >= 0 {
     @coroutine.pause()
@@ -334,17 +334,17 @@ async fn IoHandle::generic_write(
 pub async fn IoHandle::write(
   handle : IoHandle,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   context~ : String,
-) -> Int {
+) -> Int32 {
   @coroutine.check_cancellation()
-  guard !handle.writing
+  guard! !handle.writing
   handle.writing = true
   defer {
     handle.writing = false
   }
-  guard curr_loop.val is Some(evloop)
+  guard! curr_loop.val is Some(evloop)
   if !handle.is_async {
     let job = Job::write(
       handle.fd,
@@ -376,14 +376,14 @@ pub async fn IoHandle::write(
 pub async fn IoHandle::write_at(
   handle : IoHandle,
   buf : Bytes,
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
   position~ : Int64,
   context~ : String,
 ) -> Unit {
   @coroutine.check_cancellation()
-  guard curr_loop.val is Some(evloop)
-  guard handle.kind is Regular
+  guard! curr_loop.val is Some(evloop)
+  guard! handle.kind is Regular
   let job = Job::write(handle.fd, buf, offset, len, position~)
   let cancel = job_id => evloop.cancel_job_in_worker(job_id, context~)
   ignore(perform_job_in_worker(job, context~, cancel~))

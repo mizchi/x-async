@@ -34,15 +34,17 @@ priv enum TaskGroupState {
 struct TaskGroup[X] {
   children : Set[@coroutine.Coroutine]
   parent : @coroutine.Coroutine
-  mut waiting : Int
+  mut waiting : Int32
   mut state : TaskGroupState
   mut result : X?
   group_defer : Array[async () -> Unit]
 }
 
 ///|
+#warnings("-deprecated_syntax")
+#derive(Show)
 #deprecated("this error is no longer emitted")
-pub suberror AlreadyTerminated derive(Show)
+pub suberror AlreadyTerminated
 
 ///|
 fn[X] TaskGroup::spawn_coroutine(
@@ -54,14 +56,14 @@ fn[X] TaskGroup::spawn_coroutine(
   guard self.state is Running else {
     abort("trying to spawn from a terminated task group")
   }
-  if not(no_wait) {
+  if !no_wait {
     self.waiting += 1
   }
   async fn worker() {
     let coro = @coroutine.current_coroutine()
     defer {
       self.children.remove(coro)
-      if not(no_wait) {
+      if !no_wait {
         self.waiting -= 1
         if self.waiting == 0 && self.state is Running {
           for child in self.children {
@@ -83,7 +85,7 @@ fn[X] TaskGroup::spawn_coroutine(
             child.cancel()
           }
           self.state = Fail(err)
-        } else if not(err is @coroutine.Cancelled) {
+        } else if !(err is @coroutine.Cancelled) {
           self.state = Fail(err)
         }
         raise err
@@ -92,7 +94,7 @@ fn[X] TaskGroup::spawn_coroutine(
   }
 
   let coro = @coroutine.spawn(worker)
-  self.children.add(coro)
+  self.children.insert(coro)
   coro
 }
 
@@ -114,8 +116,8 @@ fn[X] TaskGroup::spawn_coroutine(
 pub fn[X] TaskGroup::spawn_bg(
   self : TaskGroup[X],
   f : async () -> Unit,
-  no_wait? : Bool = false,
-  allow_failure? : Bool = false,
+  no_wait~ : Bool = false,
+  allow_failure~ : Bool = false,
 ) -> Unit {
   ignore(self.spawn_coroutine(f, no_wait~, allow_failure~))
 }
@@ -140,16 +142,16 @@ pub fn[X] TaskGroup::spawn_bg(
 pub fn[G, X] TaskGroup::spawn(
   self : TaskGroup[G],
   f : async () -> X,
-  no_wait? : Bool = false,
-  allow_failure? : Bool = false,
+  no_wait~ : Bool = false,
+  allow_failure~ : Bool = false,
 ) -> Task[X] {
-  let value = @ref.new(None)
+  let value = Ref(None)
   let coro = self.spawn_coroutine(
     () => value.val = Some(f()),
     no_wait~,
     allow_failure~,
   )
-  { value, coro }
+  { value, coro, }
 }
 
 ///|
@@ -183,20 +185,20 @@ pub fn[X] TaskGroup::add_defer(
 /// `with_task_group` will return the result of `f`.
 pub async fn[X] with_task_group(f : async (TaskGroup[X]) -> X) -> X {
   let tg = {
-    children: Set::new(),
+    children: Set([]),
     parent: @coroutine.current_coroutine(),
     waiting: 0,
     state: Running,
     result: None,
     group_defer: [],
   }
-  tg.spawn_bg(fn() {
+  tg.spawn_bg(async fn() {
     let value = f(tg)
     if tg.result is None {
       tg.result = Some(value)
     }
   })
-  if not(tg.children.is_empty()) {
+  if !tg.children.is_empty() {
     @coroutine.suspend() catch {
       err =>
         if tg.state is Running {
@@ -207,7 +209,7 @@ pub async fn[X] with_task_group(f : async (TaskGroup[X]) -> X) -> X {
         }
     }
   }
-  if not(tg.children.is_empty()) {
+  if !tg.children.is_empty() {
     protect_from_cancel(@coroutine.suspend) catch {
       _ => ()
     }
@@ -248,6 +250,13 @@ pub fn[X] TaskGroup::return_immediately(
 }
 
 ///|
+#derive(Debug, Eq)
+pub(all) enum IterResult {
+  IterContinue
+  IterEnd
+}
+
+///|
 /// Similar to `spawn_bg`, but the spawn a loop,
 /// i.e. the spawned task will be restarted after it terminates.
 /// The spawned task can terminate the loop by returning `IterEnd`.
@@ -262,14 +271,14 @@ pub fn[X] TaskGroup::return_immediately(
 pub fn[X] TaskGroup::spawn_loop(
   self : TaskGroup[X],
   f : async () -> IterResult,
-  no_wait? : Bool = false,
-  allow_failure? : Bool = false,
+  no_wait~ : Bool = false,
+  allow_failure~ : Bool = false,
   retry? : RetryMethod,
-  max_retry? : Int,
+  max_retry? : Int32,
   fatal_error? : (Error) -> Bool,
 ) -> Unit {
-  self.spawn_bg(no_wait~, allow_failure~, fn() {
-    for {
+  self.spawn_bg(no_wait~, allow_failure~, async fn() {
+    while true {
       let result = match retry {
         None => f()
         Some(strategy) =>

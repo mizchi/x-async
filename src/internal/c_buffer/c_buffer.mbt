@@ -21,8 +21,8 @@ pub type Buffer
 pub extern "C" fn Buffer::blit_from_bytes(
   dst : Buffer,
   src~ : Bytes,
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
 ) = "moonbitlang_async_blit_to_c"
 
 ///|
@@ -30,17 +30,17 @@ pub extern "C" fn Buffer::blit_from_bytes(
 pub extern "C" fn Buffer::blit_to_bytes(
   src : Buffer,
   dst~ : FixedArray[Byte],
-  offset~ : Int,
-  len~ : Int,
+  offset~ : Int32,
+  len~ : Int32,
 ) = "moonbitlang_async_blit_from_c"
 
 ///|
 #borrow(buf)
 #alias("_[_]")
-pub extern "C" fn Buffer::get(buf : Buffer, index : Int) -> Byte = "moonbitlang_async_c_buffer_get"
+pub extern "C" fn Buffer::get(buf : Buffer, index : Int32) -> Byte = "moonbitlang_async_c_buffer_get"
 
 ///|
-pub extern "C" fn Buffer::strlen(buf : Buffer) -> Int = "moonbitlang_async_strlen"
+pub extern "C" fn Buffer::strlen(buf : Buffer) -> Int32 = "moonbitlang_async_strlen"
 
 ///|
 extern "C" fn Buffer::null() -> Buffer = "moonbitlang_async_null_pointer"

@@ -24,20 +24,20 @@ extern "C" fn destroy_thread_pool() = "moonbitlang_async_destroy_thread_pool"
 
 ///|
 #owned(init_job)
-extern "C" fn Worker::spawn(init_job_id : Int, init_job : Job) -> Worker = "moonbitlang_async_spawn_worker"
+extern "C" fn Worker::spawn(init_job_id : Int32, init_job : Job) -> Worker = "moonbitlang_async_spawn_worker"
 
 ///|
 extern "C" fn Worker::free(worker : Worker) = "moonbitlang_async_free_worker"
 
 ///|
 #owned(job)
-extern "C" fn Worker::wake(worker : Worker, job_id : Int, job : Job) = "moonbitlang_async_wake_worker"
+extern "C" fn Worker::wake(worker : Worker, job_id : Int32, job : Job) = "moonbitlang_async_wake_worker"
 
 ///|
 extern "C" fn Worker::enter_idle(worker : Worker) = "moonbitlang_async_worker_enter_idle"
 
 ///|
-extern "C" fn Worker::cancel_ffi(worker : Worker) -> Int = "moonbitlang_async_cancel_worker"
+extern "C" fn Worker::cancel_ffi(worker : Worker) -> Int32 = "moonbitlang_async_cancel_worker"
 
 ///|
 fn Worker::cancel(
@@ -56,26 +56,26 @@ fn Worker::cancel(
 
 ///|
 #cfg(not(platform="windows"))
-extern "C" fn fetch_completion_ffi(notify_recv : @fd_util.Fd) -> Int = "moonbitlang_async_fetch_completion"
+extern "C" fn fetch_completion_ffi(notify_recv : @fd_util.Fd) -> Int32 = "moonbitlang_async_fetch_completion"
 
 ///|
 priv type Job
 
 ///|
 #borrow(self)
-extern "C" fn Job::ret(self : Job) -> Int = "moonbitlang_async_job_get_ret"
+extern "C" fn Job::ret(self : Job) -> Int32 = "moonbitlang_async_job_get_ret"
 
 ///|
 #borrow(self)
-extern "C" fn Job::err(self : Job) -> Int = "moonbitlang_async_job_get_err"
+extern "C" fn Job::err(self : Job) -> Int32 = "moonbitlang_async_job_get_err"
 
 ///|
 #owned(buf)
 extern "C" fn Job::read(
   fd : @fd_util.Fd,
   buf : FixedArray[Byte],
-  offset : Int,
-  len : Int,
+  offset : Int32,
+  len : Int32,
   // `-1` indicates no offset
   position~ : Int64,
 ) -> Job = "moonbitlang_async_make_read_job"
@@ -85,8 +85,8 @@ extern "C" fn Job::read(
 extern "C" fn Job::write(
   fd : @fd_util.Fd,
   buf : Bytes,
-  offset : Int,
-  len : Int,
+  offset : Int32,
+  len : Int32,
   // `-1` indicates no offset
   position~ : Int64,
 ) -> Job = "moonbitlang_async_make_write_job"
@@ -96,14 +96,14 @@ extern "C" fn Job::write(
 extern "C" fn Job::open(
   filename : @os_string.OsString,
   // 0 => read only, 1 => write only, 2 => read write
-  access : Int,
+  access : Int32,
   create~ : Bool,
   append~ : Bool,
   truncate~ : Bool,
   // 0 => no sync, 1 => data sync, 2 => full sync
-  sync~ : Int,
+  sync~ : Int32,
   // permission for file when new file is created
-  mode~ : Int,
+  mode~ : Int32,
 ) -> Job = "moonbitlang_async_make_open_job"
 
 ///|
@@ -158,7 +158,7 @@ extern "C" fn Job::access(path : @os_string.OsString, access : Access) -> Job = 
 
 ///|
 #owned(path)
-extern "C" fn Job::chmod(path : @os_string.OsString, mode : Int) -> Job = "moonbitlang_async_make_chmod_job"
+extern "C" fn Job::chmod(path : @os_string.OsString, mode : Int32) -> Job = "moonbitlang_async_make_chmod_job"
 
 ///|
 extern "C" fn Job::fsync(fd : @fd_util.Fd, only_data : Bool) -> Job = "moonbitlang_async_make_fsync_job"
@@ -176,7 +176,7 @@ extern "C" fn Job::symlink(
 
 ///|
 #owned(path)
-extern "C" fn Job::mkdir(path : @os_string.OsString, mode : Int) -> Job = "moonbitlang_async_make_mkdir_job"
+extern "C" fn Job::mkdir(path : @os_string.OsString, mode : Int32) -> Job = "moonbitlang_async_make_mkdir_job"
 
 ///|
 #owned(path)
@@ -238,7 +238,7 @@ extern "C" fn Job::spawn(
 
 ///|
 #cfg(platform="windows")
-extern "C" fn Job::wait_for_process(pid : Int) -> Job = "moonbitlang_async_make_wait_for_process_job"
+extern "C" fn Job::wait_for_process(pid : Int32) -> Job = "moonbitlang_async_make_wait_for_process_job"
 
 ///|
 #cfg(platform="windows")

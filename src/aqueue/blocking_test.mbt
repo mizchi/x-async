@@ -17,17 +17,21 @@ async test "blocking unbuffered" {
   let log = []
   @async.with_task_group(group => {
     let q = @async.Queue::new(kind=Blocking(1))
-    group.spawn_bg(() => for i in 0..<3 {
-      q.put(i)
-      log.push("put(\{i})")
+    group.spawn_bg(() => {
+      for i in 0..<3 {
+        q.put(i)
+        log.push("put(\{i})")
+      }
     })
-    group.spawn_bg(() => for _ in 0..<3 {
-      let x = q.get()
-      log.push("get() => \{x}")
-      @async.sleep(100)
+    group.spawn_bg(() => {
+      for _ in 0..<3 {
+        let x = q.get()
+        log.push("get() => \{x}")
+        @async.sleep(100)
+      }
     })
   })
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "put(0)", "get() => 0", "put(1)", "get() => 1", "put(2)", "get() => 2",
   ])
 }
@@ -37,17 +41,21 @@ async test "blocking buffered" {
   let log = []
   @async.with_task_group(group => {
     let q = @async.Queue::new(kind=Blocking(2))
-    group.spawn_bg(() => for i in 0..<4 {
-      q.put(i)
-      log.push("put(\{i})")
+    group.spawn_bg(() => {
+      for i in 0..<4 {
+        q.put(i)
+        log.push("put(\{i})")
+      }
     })
-    group.spawn_bg(() => for _ in 0..<4 {
-      let x = q.get()
-      log.push("get() => \{x}")
-      @async.sleep(100)
+    group.spawn_bg(() => {
+      for _ in 0..<4 {
+        let x = q.get()
+        log.push("get() => \{x}")
+        @async.sleep(100)
+      }
     })
   })
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "put(0)", "put(1)", "get() => 0", "put(2)", "get() => 1", "put(3)", "get() => 2",
     "get() => 3",
   ])
@@ -59,20 +67,26 @@ async test "blocking fairness" {
   @async.with_task_group(group => {
     let q = @async.Queue::new(kind=Blocking(1))
     q.put(0)
-    group.spawn_bg(() => for i in 0..<3 {
-      q.put(i)
-      log.push("task 1 put(\{i})")
+    group.spawn_bg(() => {
+      for i in 0..<3 {
+        q.put(i)
+        log.push("task 1 put(\{i})")
+      }
     })
-    group.spawn_bg(() => for i in 0..<3 {
-      q.put(i)
-      log.push("task 2 put(\{i})")
+    group.spawn_bg(() => {
+      for i in 0..<3 {
+        q.put(i)
+        log.push("task 2 put(\{i})")
+      }
     })
-    group.spawn_bg(no_wait=true, () => for {
-      @async.sleep(100)
-      ignore(q.get())
+    group.spawn_bg(no_wait=true, () => {
+      while true {
+        @async.sleep(100)
+        ignore(q.get())
+      }
     })
   })
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "task 1 put(0)", "task 2 put(0)", "task 1 put(1)", "task 2 put(1)", "task 1 put(2)",
     "task 2 put(2)",
   ])
@@ -84,24 +98,26 @@ async test "blocking cancellation" {
   @async.with_task_group(group => {
     let q = @async.Queue::new(kind=Blocking(1))
     q.put(0)
-    group.spawn_bg(no_wait=true, () => for {
-      @async.sleep(200)
-      ignore(q.get())
-    })
-    @async.with_timeout(500, () => for {
-      q.put(0) catch {
-        err => {
-          log.push("put() cancelled")
-          raise err
-        }
+    group.spawn_bg(no_wait=true, () => {
+      while true {
+        @async.sleep(200)
+        ignore(q.get())
       }
-      log.push("put() completed")
+    })
+    @async.with_timeout(500, () => {
+      while true {
+        {
+          errdefer log.push("put() cancelled")
+          q.put(0)
+        }
+        log.push("put() completed")
+      }
     }) catch {
       @async.TimeoutError => ()
       err => raise err
     }
   })
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "put() completed", "put() completed", "put() cancelled",
   ])
 }
@@ -109,10 +125,10 @@ async test "blocking cancellation" {
 ///|
 async test "blocking fairness2" {
   let log = []
-  @async.with_task_group(fn(root) {
+  @async.with_task_group(async fn(root) {
     let queue = @aqueue.Queue::new(kind=Blocking(1))
     queue.put(0)
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       for i in 0..<2 {
         queue.put(i)
         log.push("task 1: put() completed")
@@ -121,7 +137,7 @@ async test "blocking fairness2" {
         log.push("task 1: get() => \{x}")
       }
     })
-    root.spawn_bg(fn() {
+    root.spawn_bg(async fn() {
       @async.sleep(100)
       for i in 0..<2 {
         queue.put(i)
@@ -134,7 +150,7 @@ async test "blocking fairness2" {
     @async.sleep(200)
     inspect(queue.get(), content="0")
   })
-  @json.inspect(log, content=[
+  @json.json_inspect(log, content=[
     "task 1: put() completed", "task 1: get() => 0", "task 2: put() completed", "task 2: get() => 0",
     "task 1: put() completed", "task 1: get() => 1", "task 2: put() completed", "task 2: get() => 1",
   ])
@@ -147,11 +163,9 @@ async test "blocking immediate cancellation" {
     let q = @async.Queue::new(kind=Blocking(1))
     q.put(0)
     let put_task = group.spawn(allow_failure=true, () => {
-      q.put(1) catch {
-        err => {
-          log.push("put() cancelled")
-          raise err
-        }
+      {
+        errdefer log.push("put() cancelled")
+        q.put(1)
       }
       log.push("put() completed")
     })
@@ -159,9 +173,9 @@ async test "blocking immediate cancellation" {
     let _ = q.get()
     put_task.cancel()
     @async.sleep(100)
-    inspect(q.try_get(), content="Some(1)")
+    @debug.debug_inspect(q.try_get(), content="Some(1)")
   })
-  @json.inspect(log, content=["put() completed"])
+  @json.json_inspect(log, content=["put() completed"])
 }
 
 ///|
@@ -175,13 +189,13 @@ test "blocking try_put" {
   for i in 0..<3 {
     assert_eq(q.try_get(), Some(i))
   }
-  inspect(q.try_get(), content="None")
+  @debug.debug_inspect(q.try_get(), content="None")
   // `put` again
   inspect(q.try_put(0), content="true")
   inspect(q.try_put(1), content="true")
   inspect(q.try_put(2), content="true")
   inspect(q.try_put(3), content="false")
-  inspect(q.try_get(), content="Some(0)")
+  @debug.debug_inspect(q.try_get(), content="Some(0)")
   inspect(q.try_put(3), content="true")
   inspect(q.try_put(4), content="false")
 }
