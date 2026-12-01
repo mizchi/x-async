@@ -1,6 +1,6 @@
 name = "moonbitlang/async"
 
-version = "0.16.2"
+version = "0.16.9"
 
 readme = "README.md"
 

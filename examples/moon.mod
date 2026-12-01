@@ -1,9 +1,9 @@
 name = "moonbitlang/async_examples"
 
-version = "0.3.0"
+version = "0.3.1"
 
 import {
-  "moonbitlang/async@0.16.2",
+  "moonbitlang/async@0.16.9",
   "moonbitlang/x@0.5.9",
 }
 
