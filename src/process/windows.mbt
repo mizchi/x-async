@@ -25,7 +25,7 @@ let curr_env : String = get_curr_env()
 fn StringBuilder::write_arg_with_windows_escape(
   builder : StringBuilder,
   arg : String,
-) -> Unit raise {
+) -> Unit {
   // Do not add double quotes if it is unnecessary to do so.
   // This help with simple cases when the program is not using C argv syntax,
   // such as `rundll32.exe`.
@@ -43,7 +43,7 @@ fn StringBuilder::write_arg_with_windows_escape(
   let mut segment_start = 0
   let mut index = 0
   let mut trailing_backslash = 0
-  fn flush(skip : Int32) raise {
+  fn flush(skip : Int32) {
     if index > segment_start {
       builder.write_stringview(arg[segment_start:index - trailing_backslash])
       if trailing_backslash > 0 {
@@ -89,7 +89,8 @@ async fn spawn(
   let command_line = StringBuilder()
   command_line.write_arg_with_windows_escape(cmd)
   for arg in args {
-    command_line..write_char(' ')..write_arg_with_windows_escape(arg)
+    command_line.write_char(' ')
+    command_line.write_arg_with_windows_escape(arg)
   }
   let command_line = @os_string.encode(command_line.to_string())
   let cwd = match cwd {
@@ -125,11 +126,10 @@ async fn spawn(
     (_, false) => {
       let env = StringBuilder()
       for key, value in extra_env {
-        env
-        ..write_string(key)
-        ..write_char('=')
-        ..write_string(value)
-        ..write_string("\u{0}")
+        env.write_string(key)
+        env.write_char('=')
+        env.write_string(value)
+        env.write_string("\u{0}")
       }
       if inherit_env {
         env.write_string(curr_env)
